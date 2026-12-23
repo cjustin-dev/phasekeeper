@@ -1,6 +1,6 @@
 // Replays the white screen of 2026-12-23: an update taken while a deploy was still rolling out, and the recovery from it.
 // BUILDS is a folder with four copies of dist: old (a8c5531), bad (the commit before public/sw-heal.js), fix (that commit), next (any later change).
-// Then: BUILDS=... PLAYWRIGHT=/path/to/playwright node tools/rollout.mjs chromium (or firefox), and read the nine lines: only line 3 may say WHITE.
+// Then: BUILDS=... PLAYWRIGHT=/path/to/playwright node tools/rollout.mjs chromium (or firefox), and read the nine lines: only line 3 may say WHITE, and the open page must be left alone.
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const root = process.env.BUILDS;
@@ -16,5 +16,5 @@ dir='fix'; spa=false; await p.reload().catch(()=>{}); await w(5000); console.log
 await p.reload(); await w(1500); console.log('5 reload again         ', await see(), await js());
 dir='next'; hole=/assets\/index-.*\.js$/; await p.reload(); await w(2500); console.log('6 next, file missing   ', await see(), 'offered', await p.getByText('A new version is ready').count());
 spa=true; await p.reload(); await w(2500); console.log('7 next, wrong contents ', await see(), 'offered', await p.getByText('A new version is ready').count());
-hole=null; spa=false; await p.reload(); await w(3000); const u2=p.getByText('A new version is ready'); console.log('8 next, all there      ', await see(), 'offered', await u2.count()); await u2.click({timeout:5000}); await w(2500); console.log('9 updated              ', await see(), await js());
+hole=null; spa=false; await p.evaluate(()=>{window.__same=1; return navigator.serviceWorker.getRegistration().then((r)=>r.update())}); await w(3000); console.log('  the open page was   ', await p.evaluate(()=>window.__same?'left alone':'RELOADED')); const u2=p.getByText('A new version is ready'); console.log('8 next, all there      ', await see(), 'offered', await u2.count()); await u2.click({timeout:5000}); await w(2500); console.log('9 updated              ', await see(), await js());
 await b.close(); srv.close();

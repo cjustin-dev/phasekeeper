@@ -174,6 +174,7 @@ eq('skip is still there next round', await A.seat(1).locator('.cover.sk').count(
 await A.seat(1).locator('.cover.sk').tap();
 eq('skip cleared', await p.locator('.cover.sk').count(), 0);
 eq('leader glows', await p.locator('.cell.lead').evaluateAll((x) => x.map((e) => e.dataset.seat)), ['2']);
+eq('only the round card moves all the time', await p.evaluate(() => document.getAnimations().filter((a) => a.effect.getTiming().iterations === Infinity).map((a) => a.animationName)), ['turn']);
 
 // undo steps back through all of it
 await A.menu('Undo'); await A.menu('Undo');
@@ -279,7 +280,9 @@ await B.shot('04-new'); await B.p.locator('.start').tap(); await B.p.waitForSele
 eq('round card centered on an upright phone', await seam(B.p), [[true, true], [true, true]]);
 await B.act(1, 'Go out'); await B.score(0, [1]); await B.shot('06-scoring');
 await B.btn('Tap to score your hand', B.seat(2)).tap(); await B.p.waitForTimeout(100); await B.shot('07-hand');
+eq('covered tiles are not drawn', await B.p.locator('.cell, .seam').evaluateAll((x) => x.filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => e.dataset.seat)), ['2']);
 await B.btn('Back', B.seat(2)).tap();
+eq('and come back', await B.p.locator('.cell, .seam').evaluateAll((x) => x.filter((e) => getComputedStyle(e).visibility === 'visible').length), 5);
 await B.score(2, ['S']); await B.score(3, ['W']);
 eq('phone round', [await B.round(), await B.totals()], [2, [5, 0, 15, 25]]);
 await B.menu('Rounds'); await B.shot('08-rounds'); await B.close();

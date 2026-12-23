@@ -1,4 +1,4 @@
-import { useRef, type FocusEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type FocusEvent, type ReactNode } from 'react';
 import { useSwipe } from './drag';
 
 const GLIDE = 900; // ms a flick keeps going
@@ -17,6 +17,8 @@ export function Fan({ turn, children }: { turn: number; children: ReactNode }) {
     strip.current!.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.7,.2,1)` : 'none';
     strip.current!.style.transform = `translateX(${x.current}px)`;
   };
+  // Turning the phone changes how far the strip may go.
+  useLayoutEffect(() => { const ro = new ResizeObserver(() => to(x.current)); ro.observe(box.current!); return () => ro.disconnect(); }, []);
   const swipe = useSwipe({
     turn,
     onDown: () => {

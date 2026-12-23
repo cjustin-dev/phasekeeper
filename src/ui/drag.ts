@@ -48,6 +48,6 @@ export function useSwipe(o: { turn: number; enabled?: boolean; onDown?: () => vo
       drag.current = null;
       o.onCancel();
     },
-    onClickCapture(e: MouseEvent) { if (swallow.current) { e.stopPropagation(); swallow.current = false; } },
+    onClickCapture(e: MouseEvent) { if (swallow.current && e.detail) e.stopPropagation(); swallow.current = false; } /* detail 0: a key press, never the end of a swipe */,
   };
 }

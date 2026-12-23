@@ -184,6 +184,13 @@ eq('without picking a card', await p.locator('.card.held').count(), 0);
 await p.touchscreen.tap(m3.x, m3.y); await p.waitForTimeout(100);
 eq('the next tap does pick one', await A.seat(3).locator('.card.held').count(), 1);
 await A.btn('Take back', A.seat(3)).tap();
+// at the far end, a wider screen must not leave a gap after the last card
+for (let k = 0; k < 6; k++) await A.swipe(3, -1, '[data-seat="3"] .fan'); await p.waitForTimeout(1000);
+const gap = () => A.seat(3).locator('.fan').evaluate((f) => { const s = f.firstElementChild; return Math.round(f.clientWidth - s.offsetWidth - new DOMMatrix(getComputedStyle(s).transform).m41); });
+eq('swiped to the end', await gap(), 0);
+await p.setViewportSize({ width: 1366, height: 820 }); await p.waitForTimeout(300);
+eq('no gap on a wider screen', await gap(), 0);
+await p.setViewportSize({ width: 1180, height: 820 }); await p.waitForTimeout(300);
 await A.shot('10-scoring');
 eq('phase stays visible while scoring', await A.phases(), [1, 1, 1, 1]);
 for (const n of [0, 1, 2, 3]) await A.card(0, n); // one card of each color

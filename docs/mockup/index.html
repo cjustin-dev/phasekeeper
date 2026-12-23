@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phasekeeper game screen</title>
+<meta name="claude:search" content="An interactive mockup of a tabletop score tracker for a phase-based rummy card game. Two to six bold colored tiles face the players around a tablet, each with a running total and current phase. End the round, swipe through a hand of cards and tap to score. Similar in layout to a life counter app.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
+<style>
+:root{color-scheme:dark;--ground:#08070c;--ink:#1b1626;--red:#e2323f;--blue:#1b6fd8;--green:#16874b;--yellow:#ffc91f}
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{height:100%}
+body{background:var(--ground);color:#fff;font:700 16px/1.25 Nunito,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid #fff;outline-offset:2px}
+.num{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:.9}
+#table{flex:1;min-height:0;display:flex;gap:6px;padding:6px;position:relative}
+#table.wide{flex-direction:column}
+.side{flex:1;display:flex;gap:6px;min-height:0}
+#table:not(.wide) .side{flex-direction:column}
+.cell{flex:1;container-type:size;position:relative;min-height:0}
+.cell.open{position:absolute;inset:0;z-index:5;background:var(--ground)}
+.tile{position:absolute;left:50%;top:50%;width:100cqw;height:100cqh;transform:translate(-50%,-50%) rotate(var(--r));container-type:size;border-radius:22px;background:var(--c);color:var(--t);overflow:hidden}
+.cell.q .tile{width:100cqh;height:100cqw}
+.cell.lead:not(.open){z-index:1}
+.cell.lead .tile{box-shadow:0 0 0 5px #fff,0 0 26px 9px #fff9}
+.cell.lead .tile{animation:glow 2.4s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 0 0 5px #fff,0 0 12px 4px #fff7}}
+.in{position:absolute;inset:0;padding:clamp(7px,3.4cqh,16px) clamp(8px,3.4cqw,20px);display:flex;flex-direction:column;gap:clamp(4px,2.2cqh,12px)}
+.art{position:absolute;inset:0;width:100%;height:100%;opacity:.16}
+.top{display:flex;align-items:flex-start;gap:8px;font-weight:900;font-size:clamp(16px,7cqh,24px);line-height:1.1;padding-inline:26px}
+.top>svg{width:clamp(28px,12cqh,50px);flex:none;border-radius:50%;background:#fff}
+.who{max-width:calc(50cqw - 31px - clamp(28px,12cqh,50px) - 24px)}
+.who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+.tag{background:#fff;color:var(--ink);border-radius:99px;padding:3px 9px;font-size:13px;white-space:nowrap}
+.pts{margin-left:auto;text-align:right;font-size:13px}
+.pts .num{display:block;font-size:clamp(26px,11cqh,42px)}
+.hero{flex:1;min-height:0;display:flex;flex-direction:column;gap:clamp(4px,2.5cqh,14px)}
+.ht{flex:none;display:flex;align-items:center;gap:clamp(10px,4cqw,26px);margin-top:auto}
+.hn{text-align:center;font-size:clamp(13px,5cqh,20px);line-height:1}
+.hn .num{display:block;font-size:min(35cqh,29cqw);line-height:.86}
+.hw{font:400 min(14.5cqh,10.5cqw)/1.02 "Lilita One",Impact,sans-serif}
+.hw span{display:block}
+.hm{flex:1;min-height:0;max-height:26cqh;margin-bottom:auto;container-type:size;display:flex;align-items:center;gap:12px}
+.hm .g{gap:3px}
+.hm .mc{--w:min((100cqw - 14px)/var(--k) - 3px,100cqh/1.4,84px);width:var(--w);font-size:calc(var(--w)*.72);border:calc(var(--w)*.06) solid #fff;border-radius:calc(var(--w)*.14)}
+.has .hn .num{font-size:min(29cqh,26cqw)}
+.has .hw{font-size:min(12.5cqh,10cqw)}
+.cover{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;border-radius:22px}
+.faceplate{isolation:isolate}
+.cover{z-index:1}
+.grip{z-index:3}
+.ht{position:relative;z-index:2;pointer-events:none;text-shadow:0 0 6px var(--c),0 0 3px var(--c),0 0 12px var(--c)}
+.cover svg{position:absolute;inset:0;margin:auto;height:94cqh;width:94cqw}
+.cover em{position:absolute;bottom:3cqh;font-style:normal;background:var(--ink);color:#fff;border-radius:99px;padding:6px 16px;font-size:clamp(14px,5.5cqh,19px);white-space:nowrap}
+.pick{box-shadow:inset 0 0 0 7px #fff;animation:pick .8s ease-in-out infinite alternate}
+.pick em{background:#fff;color:var(--ink);font:400 clamp(20px,9cqh,34px)/1.1 "Lilita One",Impact,sans-serif}
+@keyframes pick{to{box-shadow:inset 0 0 0 3px #fff}}
+.grip{position:absolute;right:0;top:38%;margin-top:-34px;width:44px;height:68px;display:grid;place-items:center;opacity:.75}
+.grip svg{width:18px}
+.faceplate{position:absolute;inset:0;border-radius:22px;background:var(--c);overflow:hidden;touch-action:none;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.faceplate.drag{transition:none}
+.faceplate.slid{transform:translateX(calc(-100% + 34px))}
+.faceplate.slid .in{visibility:hidden}
+.back{position:absolute;inset:0 0 0 34px;color:#fff;background:#262331;border-radius:0 22px 22px 0;padding:clamp(7px,3.4cqh,16px) clamp(8px,3cqw,18px);display:flex;flex-direction:column;gap:clamp(5px,2.4cqh,12px)}
+.big{flex:1;display:flex;gap:8px;min-height:44px}
+.back .lay{background:var(--c)!important;color:var(--t)!important}
+.back .down{background:#ffffff1c!important;color:#fff!important}
+.back .out{flex:1;padding:0 4px;min-height:44px;border-radius:16px;background:#fff;color:var(--ink);font:400 clamp(20px,min(13cqh,8.5cqw),46px)/1 "Lilita One",Impact,sans-serif}
+.back .two button{background:#ffffff1c}
+.ban{min-height:44px;width:100%;padding:4px 10px;border-radius:12px;background:var(--ink);color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;gap:10px}
+.ban .num{font-size:clamp(22px,11cqh,40px);letter-spacing:.02em}
+.ban.gap{visibility:hidden}
+.ban.note{min-height:30px;background:#fff;color:#0d6a39}
+.ban.go{background:#fff;color:var(--ink)}
+.phase{display:flex;align-items:center;gap:clamp(8px,3cqw,16px);background:#fff;color:var(--ink);border-radius:14px;padding:clamp(5px,2.2cqh,12px) clamp(8px,3cqw,16px)}
+.phase .n{text-align:center;font-size:13px;line-height:1.1}
+.phase .n .num{display:block;font-size:clamp(30px,17cqh,68px);color:var(--p)}
+.phase .w{flex:1;font-weight:900;font-size:clamp(15px,min(7.4cqh,6.2cqw),30px);line-height:1.1}
+.minis{display:flex;gap:clamp(5px,2.4cqw,14px);margin-top:5px}
+.g{display:flex;gap:2px}
+.mc{width:clamp(12px,5.6cqw,30px);aspect-ratio:5/7;border-radius:3px;color:#fff;display:grid;place-items:center;font-size:clamp(9px,3.9cqw,21px)}
+.score .phase .n .num{font-size:clamp(28px,12cqh,52px)}
+.score .phase .w{font-size:clamp(15px,min(6cqh,5.4cqw),26px)}
+.score .phase .r{text-align:right;font-size:13px}
+.score .phase .r .num{display:block;font-size:clamp(20px,8cqh,34px)}
+.score .mc{width:clamp(12px,4.6cqw,24px);font-size:clamp(9px,3.2cqw,17px)}
+.two,.foot{display:flex;gap:8px}
+.two button,.foot button{min-height:44px;border-radius:12px;background:#0003;padding:0 12px;font-size:clamp(14px,4cqw,18px);font-weight:900}
+.two button{flex:1}
+.two button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.two{gap:76px;padding-inline:26px}
+.two button{padding:0 4px;line-height:1.1}
+.two.full{gap:8px;padding-inline:0}
+.cell:nth-child(2):nth-last-child(2) .top{padding-inline:0!important}
+.cell:nth-child(2):nth-last-child(2) .pts{padding-right:0!important}
+.foot{align-items:center}
+.foot .sum{flex:1;text-align:center;font-size:clamp(30px,14cqh,60px)}
+.foot .done{background:var(--ink);color:#fff;padding:0 20px}
+.foot button:disabled{opacity:.4}
+.hand{flex:1;min-height:0;container-type:size;margin-inline:calc(-1*clamp(8px,3.4cqw,20px))}
+.fan{height:100%;display:flex;align-items:center;overflow-x:auto;scrollbar-width:none;padding:0 30px;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.fan::-webkit-scrollbar{display:none}
+.card{flex:none;position:relative;height:min(82cqh,210px);aspect-ratio:5/7;margin-right:calc(min(82cqh,210px)*-.16);border-radius:12%/8.6%;background:var(--k);color:#fff;border:clamp(3px,2.4cqh,6px) solid #fff;box-shadow:-3px 2px 8px #0005;transform:rotate(var(--a));transition:transform .15s}
+.card.held{transform:rotate(var(--a)) translateY(-7%)}
+.card:active{transform:rotate(var(--a)) translateY(-11%)}
+.card .num{font-size:min(44cqh,110px)}
+.card .num.s{font-size:min(20cqh,48px)}
+.card small{position:absolute;left:8%;top:4%;font:400 min(14cqh,30px)/1 "Lilita One",Impact,sans-serif}
+.card i{position:absolute;left:6%;bottom:4%;min-width:30px;height:30px;border-radius:15px;background:var(--ink);border:2px solid #fff;font:900 16px/26px Nunito,sans-serif;text-align:center;z-index:2}
+.pad{height:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 14px}
+.pad button{background:#fff;color:var(--ink);border-radius:10px;font-size:min(26cqh,34px)}
+#hub{position:absolute;left:50%;top:50%;width:62px;height:76px;margin:-38px 0 0 -31px;border-radius:14px;background:var(--ground);border:3px solid #fff;z-index:3;font-size:13px;line-height:1.1;transform:rotate(-8deg)}
+#hub .num{display:block;font-size:30px}
+@media(max-width:500px),(max-height:500px){#hub{width:46px;height:54px;margin:-27px 0 0 -23px;font-size:0;border-width:2px;border-radius:10px}#hub .num{font-size:28px}}
+#menu{position:absolute;inset:0;z-index:9;background:#08070ce6;display:grid;place-content:center;justify-items:center;gap:22px;padding:16px}
+#menu[hidden]{display:none}
+#menu .grid{display:grid;grid-template-columns:repeat(3,minmax(0,150px));gap:14px}
+#menu .grid button{min-height:112px;border-radius:18px;background:#2a2636;font-size:16px;display:grid;place-content:center;justify-items:center;gap:10px;padding:8px}
+#menu .grid button:disabled{opacity:.35}
+#menu svg{width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#menu .x{width:64px;height:64px;border-radius:50%;background:var(--red)}
+#menu .x svg{width:26px}
+#menu p{font-size:14px;min-height:20px;text-align:center}
+#counts{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:18px}
+dialog h3{font:900 17px/1.2 Nunito,sans-serif;margin-bottom:8px}
+.step{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;text-align:center;margin-bottom:18px}
+.step output{font:400 44px/1 "Lilita One",Impact,sans-serif}
+.step button{font-size:28px}
+dialog button.sub{background:none;color:var(--ink)}
+#hist{position:fixed;inset:0;z-index:20;background:var(--ground);overflow:auto;padding:16px max(16px,calc(50vw - 540px)) 32px}
+#hist[hidden]{display:none}
+#hist header{display:flex;gap:8px;margin-bottom:16px;align-items:center;position:sticky;top:0;background:var(--ground);z-index:2;padding-block:4px}
+#hist header button{min-height:48px;padding:0 18px;border-radius:14px;background:#2a2636}
+#hist header [aria-pressed=true]{background:#fff;color:var(--ink)}
+#hist header .x{margin-left:auto;background:var(--red)}
+#hist h2{font:400 30px/1 "Lilita One",Impact,sans-serif;margin:22px 0 12px}
+.scroll{overflow-x:auto}
+.log{display:grid;gap:5px;min-width:calc(44px + var(--n)*74px);grid-template-columns:44px repeat(var(--n),minmax(0,1fr))}
+.log>*{border-radius:10px;padding:8px 6px;text-align:center;background:#1c1926;font-size:14px}
+.log>.h{background:var(--c);color:var(--t);font-weight:900;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.log>.rn{background:none;display:grid;place-content:center;padding:0;color:#c9c3d8}
+.log .num{display:block;font-size:26px;margin-bottom:4px}
+.log>*{padding-inline:2px}
+.log span{white-space:nowrap}
+.log .ok{display:inline-block;background:var(--green);border-radius:6px;padding:0 6px}
+.log .no{display:inline-block;color:#c9c3d8;padding:0 2px}
+.log .sk{display:block;color:#ff9aa1}
+.skips{display:grid;gap:6px;padding:0;list-style:none}
+.skips li,.games>div{background:#1c1926;border-radius:14px;padding:12px 16px}
+.games{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
+.games b{display:block;font:400 24px/1.1 "Lilita One",Impact,sans-serif;margin-bottom:4px}
+.games i{display:inline-block;font-style:normal;border-radius:99px;padding:2px 10px;margin:8px 4px 0 0;background:var(--c);color:var(--t);font-size:14px}
+#counts button{background:#ece9f3;color:var(--ink);font:400 28px/1 "Lilita One",Impact,sans-serif}
+#counts button[aria-pressed=true]{background:var(--ink);color:#fff}
+dialog{margin:auto;border:0;border-radius:20px;background:#fff;color:var(--ink);padding:24px;width:min(440px,92vw)}
+dialog::backdrop{background:#000a}
+dialog h2{font:400 32px/1 "Lilita One",Impact,sans-serif;margin-bottom:12px}
+dialog ul,dialog ol{padding-left:20px;margin-bottom:18px;display:grid;gap:6px}
+dialog button{background:var(--ink);color:#fff;min-height:48px;width:100%;border-radius:12px}
+@container (max-height:235px){
+.in{padding:6px 8px;gap:4px}
+.top{font-size:15px;gap:5px;padding-inline:14px}
+.top>svg{width:26px}
+.who{max-width:calc(50cqw - 23px - 26px - 10px)}
+.tags{margin-top:1px}
+.tag{font-size:12px;padding:0 6px;max-width:100%;overflow:hidden}
+.has .tags{display:none}
+.pts{display:flex;align-items:baseline;gap:3px;flex-direction:row-reverse}
+.pts .num{font-size:24px}
+.pts{padding-right:16px}
+.ban.gap,.ban.note{min-height:22px;height:22px;padding:0 6px}
+.cover em{padding:2px 10px;font-size:13px;bottom:4px}
+.pick em{font-size:17px}
+.hm{max-height:24cqh}
+.hn{font-size:13px}
+.ban{padding:2px 6px;gap:6px}
+.grip{width:28px}
+.back{padding:6px 8px;gap:4px}
+.back .two button,.big{min-height:36px}
+.phase{padding:4px 8px;gap:6px}
+.minis{margin-top:3px}
+}
+@container (max-width:290px){.top>svg{display:none}.who{max-width:calc(50cqw - 46px)}.top{padding-inline:24px 8px}}
+@container (max-width:215px){.phase .w,.score .phase .w{font-size:13px}.mc,.score .mc{width:10px;font-size:8px}.g{gap:1px}.minis{gap:3px}.ban{font-size:13px}.back .phase .r .num{font-size:18px}.who{max-width:calc(50cqw - 36px)}.pts{font-size:0}.hm .g{gap:2px}}
+@media(max-height:460px){#menu{gap:10px}#menu .grid{grid-template-columns:repeat(6,minmax(0,110px));gap:8px}#menu .grid button{min-height:92px;font-size:14px;padding:4px}#menu .x{width:52px;height:52px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="table"></main>
+<dialog id="rules"><h2>House rules</h2><ul><li>Cards 1 to 9 cost 5, 10 to 12 cost 10, Skip 15, Wild 25</li><li>Going out scores 0</li><li>Miss your phase and you repeat it</li><li>Our own rule: Wilds can be played as Skips</li></ul><button data-shut>Back to the game</button></dialog>
+<dialog id="list"><h2>Phases</h2><ol id="phases"></ol><button data-shut>Back to the game</button></dialog>
+<dialog id="fresh"><h2>New game</h2><h3>Players</h3><div id="counts"></div><h3>Phases to play</h3><div class="step"><button data-k="-1" aria-label="Fewer phases">&minus;</button><output id="kout">10</output><button data-k="1" aria-label="More phases">+</button></div><button id="start">Start game</button><button class="sub" data-shut>Keep playing this one</button></dialog>
+<dialog id="won"><h2 id="wtext"></h2><p id="wsub" style="margin-bottom:18px"></p><button data-shut>See the table</button></dialog>
+<section id="hist" hidden></section>
+<script>
+{
+const $=s=>document.querySelector(s), C=['--red','--blue','--green','--yellow'];
+const G={s:n=>['set of '+n,(k)=>Array.from({length:n},(_,i)=>[k,C[i%4]])],r:n=>['run of '+n,()=>Array.from({length:n},(_,i)=>[i+1,C[(i*3)%4]])],c:n=>[n+' cards of one color',()=>Array.from({length:n},()=>['',C[1]])]};
+const PH=[['2 sets of 3','s3 s3'],['Set of 3 + run of 4','s3 r4'],['Set of 4 + run of 4','s4 r4'],['Run of 7','r7'],['Run of 8','r8'],['Run of 9','r9'],['2 sets of 4','s4 s4'],['7 cards of one color','c7'],['Set of 5 + set of 2','s5 s2'],['Set of 5 + set of 3','s5 s3']];
+const CARDS=[...Array.from({length:12},(_,i)=>({l:i+1,v:i<9?5:10,k:`var(${C[i%4]})`})),{l:'Skip',v:15,k:'#3a3152',s:1},{l:'Wild',v:25,k:'linear-gradient(135deg,var(--red) 0 25%,#e0a800 25% 50%,var(--green) 50% 75%,var(--blue) 75%)',s:1}];
+const LOOK=[['#e2323f','#fff','#c4202d','#5b2d18','#f4c9a5'],['#1b6fd8','#fff','#1b6fd8','#1c1a1a','#a9683f'],['#ffc91f','#1b1626','#8a6200','#d98a2b','#fbd9bd'],['#16874b','#fff','#16874b','#3a2414','#d99e73'],['#7a3cc4','#fff','#7a3cc4','#b8b4bd','#f1c7ab'],['#f0701a','#1b1626','#b84c05','#231815','#7d4a2c']];
+const NAMES=['Nora','Theo','Mabel','Gus','Iris','Otto'],PHASE=[6,4,5,6,3,5],TOT=[85,140,165,120,235,95];
+const ART=['<circle cx="85" cy="15" r="45"/>','<path d="M0 60 60 0h30L0 90zM30 100 100 30v30l-40 40z"/>','<path d="M50 50 0 20V0h12zM50 50 40 0h25zM50 50 100 0v25zM50 50 100 55v28zM50 50 80 100H52zM50 50 25 100H0z"/>','<path d="M0 70Q25 45 50 70T100 70V100H0z"/>','<circle cx="10" cy="90" r="55"/>','<path d="M60 0h40v100z"/>'];
+const ICON={New:'<path d="M12 5v14M5 12h14"/>',Undo:'<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',History:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',Phases:'<rect x="3" y="7" width="10" height="14" rx="2"/><path d="m9 4 9-1 2 14-4 1"/>',Rules:'<path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/>',Players:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-5 3-7 7-7s7 2 7 7M16 4a4 4 0 0 1 0 8M19 15c2 1 3 3 3 6"/>'};
+const MENU=[['fresh','New','New game'],['undo','Undo','Undo'],['hist','History','History'],['list','Phases','Phases'],['rules','Rules','House rules'],['soon','Players','Players']];
+let S,past=[],n=4,openCell=-1,pos={},slid=-1,menu=false,note='';
+const LOG=[[[0,1],[45,0],[20,1],[10,1],[50,0],[15,1]],[[25,0],[0,1],[35,1],[25,1],[45,0],[10,1]],[[0,1],[35,1],[40,0],[15,1],[30,1],[25,0]],[[0,1],[30,0],[15,1],[30,0],[40,0],[20,0]],[[60,1],[0,1],[30,0],[20,1],[35,0],[15,1]],[[0,1],[30,0],[25,1],[20,1],[35,1],[10,1]]];
+const seat=(name,phase,total,skip=-1)=>({name,phase,total,skip,...blank()});
+const fresh=()=>({mode:'play',round:7,dealer:1,from:-1,k:10,win:null,log:LOG,skips:[[2,0,1],[4,1,0],[5,0,1],[7,0,1]],p:NAMES.map((m,i)=>seat(m,PHASE[i],TOT[i],i==1?0:-1))});
+const start=k=>({mode:'play',round:1,dealer:0,from:-1,k,win:null,log:[],skips:[],p:NAMES.map(m=>seat(m,1,0))});
+const blank=()=>({hand:[],typed:null,pad:false,phased:false,out:false,done:false});
+const sum=p=>p.out?0:p.typed??p.hand.reduce((a,c)=>a+CARDS[c].v,0);
+const face=i=>{const[, , ,h,s]=LOOK[i];return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 40q2-12 14-12t14 12z" fill="${LOOK[i][2]}"/><ellipse cx="20" cy="17" rx="${i%2?11:13}" ry="${i%2?12:14}" fill="${h}"/><ellipse cx="20" cy="20" rx="8.5" ry="10" fill="${s}"/><path d="M11 16q9-${i%3*3+1} 18 0-1-9-9-9t-9 9z" fill="${h}"/><circle cx="17" cy="20" r="1.2"/><circle cx="23" cy="20" r="1.2"/><path d="M16.500 24q3.500 3.500 7 0" stroke="#1b1626" stroke-width="1.300" fill="none"/></svg>`};
+const cards=p=>PH[p.phase-1][1].split(' ').map((x,j)=>`<span class="g">${G[x[0]](+x[1])[1](j?3:8).map(([t,c])=>`<span class="mc num" style="background:var(${c});${c=='--yellow'?'color:#1b1626':''}">${t}</span>`).join('')}</span>`).join('');
+const phase=(p,i,extra='')=>`<div class="phase" style="--p:${LOOK[i][2]}"><div class="n">Phase<span class="num">${p.phase}</span></div><div class="w">${PH[p.phase-1][0]}<div class="minis">${cards(p)}</div></div>${extra}</div>`;
+const hero=p=>{const[w,g]=PH[p.phase-1],k=g.split(' ').reduce((a,x)=>a+ +x[1],0);return `<div class="hero"><div class="ht"><div class="hn">Phase<span class="num">${p.phase}</span></div><div class="hw">${w.split(' + ').map((x,j)=>`<span>${j?'+ ':''}${x}</span>`).join('')}</div></div><div class="hm" style="--k:${k}">${cards(p)}</div></div>`};
+const leaders=()=>{if(!S.log.length)return S.p.slice(0,n).map(()=>false);if(S.win)return S.p.slice(0,n).map((p,i)=>S.win.includes(i));const a=S.p.slice(0,n),m=Math.max(...a.map(p=>p.phase)),t=Math.min(...a.filter(p=>p.phase==m).map(p=>p.total));return a.map(p=>p.phase==m&&p.total==t)};
+function tile(i,small,L,o){
+  const p=S.p[i],tag=L[i]?`<span class="tag">${L.filter(Boolean).length>1?(S.win?'Tied':'Tied'):S.win?'Winner':'Leader'}</span>`:'',deal=i==S.dealer%n?'<span class="tag" style="background:var(--ink);color:#fff">Dealer</span>':'',b=(a,t,c='',x='')=>`<button class="${c}" data-a="${a}" data-i="${i}" ${x}>${t}</button>`;
+  if(S.mode=='score'&&!p.done&&!small){
+        const area=p.pad?`<div class="pad">${[1,2,3,4,5,6,7,8,9,0].map(d=>b('digit',d,'num',`data-v="${d}"`)).join('')}</div>`:`<div class="fan" data-f="${i}">${CARDS.map((c,k)=>{const h=p.hand.filter(x=>x==k).length;return b('card',`<small>${c.s?c.l[0]:c.l}</small><span class="num ${c.s?'s':''}">${c.l}</span>${h?`<i>${h}</i>`:''}`,'card'+(h?' held':''),`data-v="${k}" aria-label="${c.l}, ${c.v} points" style="--k:${c.k};--a:${(k%3-1)*2.5}deg${k<12&&k%4==3?';color:#1b1626':''}"`)}).join('')}</div>`;
+    return `<div class="in score"><div class="two ${o?'full':''}">${o?b('close','Back'):''}${b('phased',p.phased?'Phased ✓':'I phased','',`aria-pressed="${p.phased}"`)}${b('pad',p.pad?'Show cards':'Type it')}</div><div class="hand">${area}</div><div class="foot">${b('back','Take back','',p.hand.length||p.typed!=null?'':'disabled')}<span class="sum num">${sum(p)}</span>${b('done','Done','done',sum(p)?'':'disabled')}</div>${phase(p,i,`<div class="r">${p.name}<span class="num">${p.total}</span></div>`)}</div>`;
+  }
+  let ban='',cover='';const play=S.mode=='play',rest=play&&S.from<0;
+  if(S.mode=='score')ban=p.done?b('edit',`<span class="num">${p.out?'Went out!':'+'+sum(p)}</span> ${p.out?'Not me':'Change'}`,'ban'):b('open','Tap to score your hand','ban go');
+  else if(p.phased)ban='<div class="ban note">✓ Phase down</div>';
+  const no='<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke-linecap="round"><path id="z" d="M50 6a44 44 0 1 0 .01 0M19 19l62 62" stroke="#fff" stroke-width="10"/><path d="M50 6a44 44 0 1 0 .01 0M19 19l62 62" stroke="#e01b2b" stroke-width="7"/></g></svg>'.replace(' id="z"','');
+  if(play&&S.from>=0&&S.from==i)cover=b('cancel','<em>Tap to cancel</em>','cover');
+  else if(play&&p.skip>=0)cover=b(S.from>=0?'none':'clear',`${no}<em>${S.from>=0?'Already skipped':`Skipped by ${S.p[p.skip].name}. Tap to clear`}</em>`,'cover sk');
+  else if(play&&S.from>=0)cover=b('hit',`<em>Skip ${p.name}</em>`,'cover pick');
+  if(cover)ban='<div class="ban gap"></div>';
+  const grip=rest?b('slide','<svg viewBox="0 0 22 40" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M15 6 6 20l9 14"/></svg>','grip',`aria-label="Show ${p.name}'s actions"`):'';
+  return `<div class="in ${ban?'has':''}"><div class="top">${face(i)}<div class="who"><b>${p.name}</b><div class="tags">${tag}${deal}</div></div><div class="pts"><span class="num">${p.total}</span>points</div></div>${hero(p)}${ban}</div>${cover}${grip}`;
+}
+const under=i=>{const p=S.p[i],b=(a,t,c='')=>`<button class="${c}" data-a="${a}" data-i="${i}">${t}</button>`;return `<div class="back score" ${slid==i?'':'inert'}><div class="two">${b('skip','Play a skip')}${b('later','Fix score')}</div><div class="big">${b('lay',p.phased?'Phased ✓':'Phase',p.phased?'out down':'out lay')}${b('out','Go out','out')}</div>${phase(p,i,`<div class="r">${p.name}<span class="num">${p.total}</span></div>`)}</div>`};
+function draw(){
+  document.querySelectorAll('.fan').forEach(f=>pos[f.dataset.f]=f.scrollLeft);
+  const T=$('#table'),W=T.clientWidth,H=T.clientHeight,wide=W>H||n==2,k=Math.floor(n/2),L=leaders();
+  const cols=Math.ceil(n/2),tw=wide?W/cols:H/cols,th=(wide?H-18:W-18)/2,small=tw<310||th<300;
+  T.className=wide?'wide':'';
+  const side=(ids,r)=>`<section class="side">${ids.map(i=>{const o=small&&(S.mode=='score'?openCell==i:slid==i&&tw<230);return `<div class="cell ${wide?'':'q'} ${L[i]?'lead':''} ${o?'open':''}"><div class="tile" style="--r:${r}deg;--c:${LOOK[i][0]};--t:${LOOK[i][1]}">${S.mode=='play'?under(i):''}<div class="faceplate ${slid==i?'slid':''}" data-p="${i}"><svg class="art" viewBox="0 0 100 100" preserveAspectRatio="none" fill="#fff" aria-hidden="true">${ART[i]}</svg>${tile(i,small&&!o,L,o)}</div></div></div>`}).join('')}</section>`;
+  const A=[...Array(k).keys()],B=[...Array(n-k).keys()].map(x=>x+k).reverse();
+  T.innerHTML=side(A,wide?180:90)+`<button id="hub" data-a="menu" aria-label="Round ${S.round}. Open game menu">Round<span class="num">${S.round}</span></button><div id="menu" ${menu?'':'hidden'}><div class="grid">${MENU.map(([a,k,t])=>`<button data-a="${a}" ${a=='undo'&&!past.length&&S.from<0?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${t}</button>`).join('')}</div><button class="x" data-a="shut" aria-label="Close menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><p role="status">${note||'Mockup with sample players'}</p></div>`+side(B,wide?0:-90);
+  document.querySelectorAll('.fan').forEach(f=>f.scrollLeft=pos[f.dataset.f]||0);
+}
+const save=()=>past.push(JSON.stringify(S));
+function finish(){
+  const a=S.p.slice(0,n);
+  if(a.every(p=>p.done)&&a.some(p=>p.out)){
+    S.log=[...S.log,S.p.map(p=>[sum(p),+p.phased])];
+    const end=a.map((p,i)=>i).filter(i=>a[i].phased&&a[i].phase==S.k);
+    a.forEach(p=>{p.total+=sum(p);if(p.phased)p.phase=Math.min(S.k,p.phase+1);Object.assign(p,blank())});
+    if(end.length){const t=Math.min(...end.map(i=>a[i].total));S.win=end.filter(i=>a[i].total==t);S.mode='over';pos={};draw();
+      $('#wtext').textContent=S.win.length>1?S.win.map(i=>a[i].name).join(' and ')+' are tied!':a[S.win[0]].name+' wins!';
+      $('#wsub').textContent=S.win.length>1?`They replay phase ${S.k} to settle it. The replay comes with the real build.`:`Finished phase ${S.k} with ${t} points after ${S.round} ${S.round>1?'rounds':'round'}.`;
+      return $('#won').showModal()}
+    S.mode='play';S.round++;S.dealer=(S.dealer+1)%n;pos={};
+  }
+}
+$('#table').addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]');if(!t)return;
+  const a=t.dataset.a,i=+t.dataset.i,v=+t.dataset.v,p=S.p[i];
+  if(moved)return;
+  note='';
+  if(['rules','list','fresh'].includes(a))return $('#'+a).showModal();
+  if(a=='menu')menu=true;
+  if(a=='shut')menu=false;
+  if(a=='soon')note='That screen comes with the real build';
+  if(a=='later'){menu=true;note='That screen comes with the real build'}
+  if(a=='undo'){if(S.from>=0)S.from=-1;else S=JSON.parse(past.pop());menu=false;slid=-1;openCell=-1;pos={}}
+  if(a=='lay'){save();p.phased=!p.phased;slid=-1}
+  if(a=='slide')slid=slid==i?-1:i;
+  if(a=='skip'){S.from=i;slid=-1}
+  if(a=='cancel')S.from=-1;
+  if(a=='hit'){const f=S.from;S.from=-1;save();p.skip=f;S.skips=[...S.skips,[S.round,f,i]]}
+  if(a=='hist'){view='game';return hist()}
+  if(a=='none')return;
+  if(a=='clear'){save();p.skip=-1}
+  if(a=='open')openCell=i;
+  if(a=='close')openCell=-1;
+  if(a=='card'){p.typed=null;p.hand.push(v)}
+  if(a=='digit'){p.hand=[];p.typed=Math.min(999,(p.typed||0)*10+v)}
+  if(a=='back'){if(p.typed!=null)p.typed=null;else p.hand.pop()}
+  if(a=='pad')p.pad=!p.pad;
+  if(a=='phased')p.phased=!p.phased;
+  if(a=='edit'){if(p.out){S=JSON.parse(past.pop());while(S.mode=='score')S=JSON.parse(past.pop());openCell=-1}else{p.done=false;openCell=i}}
+  if(a=='out'){save();S.mode='score';p.out=p.phased=p.done=true;slid=openCell=-1;pos={}}
+  if(a=='done'){save();p.done=true;openCell=-1;finish()}
+  draw();
+});
+let view='game',kn=10,nn=4;
+const pill=(i,x)=>`<i style="--c:${LOOK[i][0]};--t:${LOOK[i][1]}">${x}</i>`;
+function hist(){
+  const P=[...Array(n).keys()],tot=P.map(()=>0),ph=P.map(()=>1);
+  const rows=S.log.map((L,r)=>`<div class="rn"><span>${r+1}</span></div>`+P.map(i=>{const[v,ok]=L[i],sk=S.skips.filter(x=>x[0]==r+1&&x[2]==i).length;tot[i]+=v;const q=ph[i];if(ok)ph[i]=Math.min(S.k,q+1);return `<div><span class="num">${tot[i]}</span>+${v}<br><span class="${ok?'ok':'no'}">Phase ${q}${ok?' ✓':''}</span>${sk?`<span class="sk">Skipped${sk>1?' ×'+sk:''}</span>`:''}</div>`}).join('')).join('');
+  const sk=S.skips.filter(x=>x[1]<n&&x[2]<n);
+  const GM=[['Nora won','Dec 20, 14 rounds, 10 phases, official rules',[[0,310],[1,395],[2,420],[3,365]]],['Gus won','Dec 13, 8 rounds, 5 random phases',[[3,150],[0,185],[4,240]]],['Mabel won','Dec 6, 16 rounds, 10 phases, house rules',[[2,280],[1,280+65],[5,410],[0,455]]]];
+  $('#hist').innerHTML=`<header><button data-h="game" aria-pressed="${view=='game'}">This game</button><button data-h="all" aria-pressed="${view=='all'}">All games</button><button class="x" data-h="x">Close</button></header>`+(view=='game'?`${rows?`<div class="scroll"><div class="log" style="--n:${n}"><div class="rn">Round</div>${P.map(i=>`<div class="h" style="--c:${LOOK[i][0]};--t:${LOOK[i][1]}">${S.p[i].name}</div>`).join('')}${rows}</div></div>`:'<p>No rounds finished yet.</p>'}<h2>Skips</h2>${sk.length?`<ul class="skips">${sk.map(x=>`<li>Round ${x[0]}: ${S.p[x[1]].name} skipped ${S.p[x[2]].name}</li>`).join('')}</ul>`:'<p>Nobody has been skipped yet.</p>'}`:`<p style="margin-bottom:12px">Sample games</p><div class="games">${GM.map(([t,d,q])=>`<div><b>${t}</b>${d}<br>${q.map(([i,v])=>pill(i,NAMES[i]+' '+v)).join('')}</div>`).join('')}</div>`);
+  $('#hist').hidden=false;
+}
+$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;if(b.dataset.h=='x')$('#hist').hidden=true;else{view=b.dataset.h;hist()}});
+const setup=()=>{$('#counts').innerHTML=[2,3,4,5,6].map(x=>`<button data-n="${x}" aria-pressed="${x==nn}">${x}</button>`).join('');$('#kout').textContent=kn};
+document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>{kn=Math.max(1,Math.min(10,kn+ +b.dataset.k));setup()}));
+$('#start').addEventListener('click',()=>{n=nn;S=start(kn);past=[];pos={};openCell=slid=-1;menu=false;$('#fresh').close();draw()});
+setup();
+let g=null,moved=false;
+$('#table').addEventListener('pointerdown',e=>{
+  moved=false;const f=e.target.closest('.faceplate');
+  if(!f||S.mode!='play'||S.from>=0)return;
+  g={f,i:+f.dataset.p,x:e.clientX,y:e.clientY,r:parseFloat(f.parentNode.style.getPropertyValue('--r'))*Math.PI/180,d:0};
+});
+addEventListener('pointermove',e=>{
+  if(!g)return;const w=g.f.offsetWidth-34,x=(e.clientX-g.x)*Math.cos(g.r)+(e.clientY-g.y)*Math.sin(g.r);
+  if(!moved&&Math.abs(x)<10)return;
+  moved=true;g.d=x;g.f.classList.add('drag');g.f.style.transform=`translateX(${Math.max(-w,Math.min(0,(slid==g.i?-w:0)+x))}px)`;
+});
+addEventListener('pointerup',()=>{if(!g)return;const t=g;g=null;if(moved){if(t.d<-50)slid=t.i;else if(t.d>50&&slid==t.i)slid=-1;draw()}else if(slid==t.i){moved=true;slid=-1;draw()}});
+addEventListener('pointercancel',()=>{if(g){g=null;draw()}});
+$('#phases').innerHTML=PH.map(p=>`<li>${p[0]}</li>`).join('');
+$('#counts').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){nn=+b.dataset.n;setup()}});
+document.querySelectorAll('[data-shut]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
+S=fresh();draw();
+addEventListener('resize',draw);
+}
+</script>
+</body>
+</html>

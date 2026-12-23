@@ -1,0 +1,244 @@
+// Drives the built app like a family would, with touch, on two "devices".
+// First: npm run preview (with PASSCODE=test cards in .dev.vars and a fresh .wrangler folder).
+// Then:  PLAYWRIGHT=/path/to/playwright node tools/e2e.mjs [folder for screenshots]
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
+const URL_ = process.env.URL_ ?? 'http://localhost:8788/';
+const out = process.argv[2];
+let failed = 0;
+let passed = 0;
+const eq = (name, got, want) => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) passed++; else { failed++; console.log(`FAIL ${name}\n  got  ${a}\n  want ${b}`); } };
+const browser = await chromium.launch();
+
+async function device(name, width, height) {
+  const c = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+  const p = await c.newPage();
+  p.setDefaultTimeout(8000);
+  p.on('pageerror', (e) => { failed++; console.log(`FAIL ${name} page error: ${e.message}`); });
+  p.on('dialog', (d) => d.accept());
+  const cdp = await c.newCDPSession(p);
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+  const d = {
+    c, p,
+    shot: (n) => out && p.screenshot({ path: `${out}/${name}-${n}.png` }),
+    btn: (n, root = p) => root.getByRole('button', { name: n, exact: true }),
+    seat: (i) => p.locator(`[data-seat="${i}"]`),
+    /** Swipes a tile sideways as its own player sees it: dir -1 opens the actions, 1 closes them. */
+    async swipe(i, dir = -1, sel = `[data-face="${i}"]`) {
+      const q = await p.locator(sel).evaluate((f) => { const r = f.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, a: (parseFloat(f.closest('.tile').style.getPropertyValue('--r')) * Math.PI) / 180 }; });
+      const at = (k) => [{ x: q.x + dir * k * Math.cos(q.a), y: q.y + dir * k * Math.sin(q.a) }];
+      await touch('touchStart', at(-45));
+      for (let k = -35; k <= 55; k += 10) { await touch('touchMove', at(k)); await p.waitForTimeout(12); }
+      await touch('touchEnd', []);
+      await p.waitForTimeout(280);
+    },
+    async act(i, name) { await d.swipe(i); await d.btn(name, d.seat(i)).tap(); await p.waitForTimeout(260); },
+    async score(i, cards, phased) {
+      const open = d.btn('Tap to score your hand', d.seat(i));
+      if (await open.count()) await open.tap();
+      for (const c of cards) await d.seat(i).locator('.card').nth(c === 'S' ? 12 : c === 'W' ? 13 : c - 1).tap();
+      if (phased) await d.btn('I phased', d.seat(i)).tap();
+      await d.btn('Done', d.seat(i)).tap();
+    },
+    totals: () => p.locator('[data-seat]').evaluateAll((x) => x.sort((a, b) => a.dataset.seat - b.dataset.seat).map((e) => +e.querySelector('.pts .num, .r .num').textContent)),
+    phases: () => p.locator('[data-seat]').evaluateAll((x) => x.map((e) => [e.dataset.seat, +e.querySelector('.hn .num, .phase .n .num').textContent]).sort((a, b) => a[0] - b[0]).map((q) => q[1])),
+    round: async () => +(await p.locator('#hub .num').innerText()),
+    async menu(name) { await p.locator('#hub').tap(); await d.btn(name, p.locator('#menu')).tap(); await p.waitForTimeout(120); },
+    close: () => d.btn('Close', p.locator('dialog').last()).tap(),
+  };
+  return d;
+}
+
+const A = await device('tablet', 1180, 820);
+const { p } = A;
+await p.goto(URL_);
+await A.shot('01-passcode');
+await p.fill('#passcode', 'nope'); await A.btn('Unlock').tap();
+eq('wrong passcode', await p.locator('.error').innerText(), 'That is not it. 4 tries left.');
+await p.fill('#passcode', 'test cards'); await A.btn('Unlock').tap();
+await p.waitForSelector('.sync.ok'); passed++;
+await A.shot('02-home');
+
+// players, one with a photo that arrives large and leaves small
+await A.btn('Players').tap();
+for (const [i, name] of ['Nora', 'Theo', 'Mabel', 'Gus'].entries()) {
+  await A.btn('+ Add a player').tap();
+  await p.fill('#player-name', name);
+  if (i === 1) {
+    const png = await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 3000; c.height = 2000; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 3000, 2000); g.addColorStop(0, '#fa0'); g.addColorStop(1, '#06f'); x.fillStyle = g; x.fillRect(0, 0, 3000, 2000); x.fillStyle = '#fff'; x.beginPath(); x.arc(1500, 1000, 600, 0, 7); x.fill(); return c.toDataURL('image/png').split(',')[1]; });
+    await p.setInputFiles('#player-photo', { name: 'x.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await p.waitForSelector('.preview img');
+    const size = await p.locator('.preview img').evaluate((e) => [e.src.length < 40000, e.naturalWidth, e.naturalHeight]);
+    eq('photo shrunk', size, [true, 256, 256]);
+    await A.shot('03-player');
+  }
+  await A.btn('Save player').tap();
+}
+eq('players saved', await p.locator('.ptile:not(.add) b').allInnerTexts(), ['Nora', 'Theo', 'Mabel', 'Gus']);
+await A.btn('Back').tap();
+
+// new game: 3 phases, a house rule, a swapped seat
+await A.btn('New game').tap();
+eq('cannot start alone', await p.locator('.start').isDisabled(), true);
+for (const n of ['Nora', 'Theo', 'Mabel', 'Gus']) await p.locator('.ptile', { hasText: n }).tap();
+await p.locator('.seats button', { hasText: 'Mabel' }).tap(); await p.locator('.seats button', { hasText: 'Gus' }).tap();
+eq('seats swapped', await p.locator('.seats button').allInnerTexts(), ['Nora', 'Theo', 'Mabel', 'Gus']); // bottom row reads right to left round the table
+await p.locator('.chips .chip', { hasText: 'Theo' }).tap();
+for (let i = 0; i < 7; i++) await A.btn('Phases to play: less').tap();
+eq('official phases', await p.locator('.phase-list b').allInnerTexts(), ['2 sets of 3', 'Set of 3 + run of 4', 'Set of 4 + run of 4']);
+await A.shot('04-new-game');
+await A.btn('Change the rules').tap();
+for (let i = 0; i < 1; i++) await A.btn('Skips a player can play each round: more').tap();
+await p.fill('#rules-notes', 'Wilds can be played as Skips');
+await A.btn('★ Save these rules').tap(); await p.fill('#rules-name', 'Family'); await A.btn('Save').tap();
+eq('rules saved as a preset', await p.locator('.chip.saved button').first().innerText(), '★ Family');
+await A.shot('05-rules');
+await p.locator('.start').tap();
+await p.waitForSelector('#hub');
+await A.shot('06-table');
+eq('start', [await A.round(), await A.totals(), await A.phases()], [1, [0, 0, 0, 0], [1, 1, 1, 1]]);
+eq('dealer', await p.locator('[data-seat]', { has: p.locator('.tag.dealer') }).locator('.who b').innerText(), 'Theo');
+
+// laying down keeps the round going
+await A.act(1, 'Phase');
+eq('phase noted', await A.seat(1).locator('.ban.note').innerText(), '✓ Phase down');
+eq('nothing scored', [await A.round(), await A.phases()], [1, [1, 1, 1, 1]]);
+
+// a skip: any corner of the target tile works
+await A.swipe(0); await A.shot('07-actions');
+await A.btn('Play a skip', A.seat(0)).tap(); await p.waitForTimeout(260);
+await A.shot('08-pick-skip');
+const box = await A.seat(1).boundingBox();
+await p.touchscreen.tap(box.x + 25, box.y + 25);
+await A.shot('09-skipped');
+eq('skipped', await A.seat(1).locator('.cover.sk em').innerText(), 'Skipped by Nora. Tap to clear');
+await A.swipe(0);
+eq('house limit of one skip', await A.btn('No skips left', A.seat(0)).isDisabled(), true);
+await A.swipe(0, 1);
+
+// Gus' seat (2) goes out: everyone else scores, and the skip stays for later
+await A.act(2, 'Go out');
+eq('scoring', [await A.round(), await p.locator('.fan').count()], [1, 3]);
+await A.swipe(3, -1, '[data-seat="3"] .fan');
+eq('hand swipes on the near side', await A.seat(3).locator('.fan').evaluate((e) => e.scrollLeft > 40), true);
+await A.swipe(0, -1, '[data-seat="0"] .fan');
+eq('hand swipes on the far side', await A.seat(0).locator('.fan').evaluate((e) => e.scrollLeft > 40), true);
+await A.shot('10-scoring');
+eq('phase stays visible while scoring', await A.phases(), [1, 1, 1, 1]);
+await A.score(0, [1, 9, 10]);
+await A.score(1, ['S', 'W']);
+eq('waits for the last player', await A.round(), 1);
+await p.reload(); await p.waitForSelector('#hub');
+eq('refresh keeps half-scored round', [await A.round(), await p.locator('.fan').count()], [1, 1]);
+await A.btn('Type it', A.seat(3)).tap();
+for (const d of ['3', '5']) await A.btn(d, A.seat(3)).tap();
+await A.btn('I phased', A.seat(3)).tap();
+await A.btn('Done', A.seat(3)).tap();
+eq('round applied', [await A.round(), await A.totals(), await A.phases()], [2, [20, 40, 0, 35], [1, 2, 2, 2]]);
+eq('skip is still there next round', await A.seat(1).locator('.cover.sk').count(), 1);
+await A.seat(1).locator('.cover.sk').tap();
+eq('skip cleared', await p.locator('.cover.sk').count(), 0);
+eq('leader glows', await p.locator('.cell.lead').evaluateAll((x) => x.map((e) => e.dataset.seat)), ['2']);
+
+// undo steps back through all of it
+await A.menu('Undo'); await A.menu('Undo');
+eq('undo to before the last hand, typed number kept', [await A.round(), await p.locator('.pad').count(), await A.seat(3).locator('.sum').innerText()], [1, 1, '35']);
+await A.btn('Done', A.seat(3)).tap();
+await A.seat(1).locator('.cover.sk').tap();
+
+// fix by hand, then edit round 1 and see both carried through
+await A.act(0, 'Fix score');
+await p.fill('#fix-total', '10'); await A.btn('Phase: more').tap(); await p.fill('#fix-note', 'miscounted');
+await A.shot('11-fix');
+await A.btn('Save').tap();
+eq('fixed', [await A.totals(), await A.phases()], [[10, 40, 0, 35], [2, 2, 2, 2]]);
+await A.menu('Rounds');
+await A.btn('Edit round 1').tap();
+await p.fill('#edit-1', '15'); await p.locator('.edit-row').nth(3).getByText('Phased').tap();
+await A.shot('12-edit-round');
+await A.btn('Save round').tap();
+await A.shot('13-rounds');
+await A.close();
+eq('edited', [await A.totals(), await A.phases()], [[10, 15, 0, 35], [2, 2, 2, 1]]);
+await A.menu('House rules'); eq('own rules shown', await p.locator('.notes').innerText(), 'Wilds can be played as Skips'); await A.close();
+await A.menu('Phases'); await A.shot('14-phases'); await A.close();
+
+// offline: the app itself reloads, play goes on, and it syncs when the connection returns
+await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active);
+await p.reload(); await p.waitForSelector('#hub');
+await A.c.setOffline(true);
+await p.reload(); await p.waitForSelector('#hub');
+await A.act(2, 'Go out'); await A.score(0, [1], true); await A.score(1, [2], true); await A.score(3, [3], true);
+eq('played offline', [await A.round(), await A.totals(), await A.phases()], [3, [15, 20, 0, 40], [3, 3, 3, 2]]);
+
+const B = await device('phone', 390, 844);
+await B.p.goto(URL_);
+await B.p.fill('#passcode', 'test cards'); await B.btn('Unlock').tap(); await B.p.waitForSelector('.sync.ok');
+await B.btn('History').tap();
+const going = await B.p.locator('.games b').innerText();
+eq('the phone does not have the offline round yet', going === 'Round 3, still going', false);
+await A.c.setOffline(false);
+await p.evaluate(() => dispatchEvent(new Event('online')));
+await p.waitForTimeout(1500);
+await B.p.evaluate(() => dispatchEvent(new Event('online')));
+await B.p.waitForFunction(() => document.querySelector('.games b')?.textContent === 'Round 3, still going'); passed++;
+
+// last phase: two finish together, lowest total wins
+await A.act(0, 'Phase'); await A.act(2, 'Go out'); await A.score(0, [1]); await A.score(1, ['W']); await A.score(3, ['W', 'W']);
+await p.waitForSelector('.podium');
+eq('winner', await p.locator('dialog h2').first().innerText(), 'Gus wins!'.replace('Gus', await p.locator('.podium b').first().innerText()));
+eq('winner has the lowest total', await p.locator('.podium li').first().locator('.num').innerText(), '0');
+await p.waitForTimeout(900); await A.shot('15-winner');
+await A.btn('See the rounds').tap(); await A.shot('16-log'); await A.close();
+eq('no more actions after the win', await p.locator('.grip').count(), 0);
+await A.menu('Home');
+await p.waitForSelector('.sync.ok');
+await A.btn('Stats').tap(); await p.waitForSelector('.matrix'); await A.shot('17-stats');
+eq('stats', await p.locator('tbody').first().locator('tr').evaluateAll((x) => x.map((r) => [...r.children].map((c) => c.textContent))).then((r) => r.length), 4);
+eq('skip matrix', await p.locator('.matrix tbody td').allInnerTexts().then((t) => t.filter((x) => +x > 0)), ['1']);
+await A.btn('Back').tap(); await A.btn('History').tap(); await p.waitForSelector('.games'); await A.shot('18-history');
+
+// random phases: lock, reroll one, save as favorite
+await A.btn('Back').tap(); await A.btn('New game').tap();
+await p.waitForSelector('.start');
+eq('last setup is remembered', [await p.locator('.ptile[aria-pressed=true]').count(), await p.locator('.start').isEnabled()], [4, true]);
+await A.btn('Random').tap();
+for (let i = 0; i < 2; i++) await A.btn('Phases to play: more').tap();
+const read = () => p.locator('.phase-list b').allInnerTexts();
+const one = await read();
+await A.btn('Lock phase 2').tap(); await A.btn('Reroll the unlocked ones').tap();
+const two = await read();
+eq('the locked phase stayed', [two.length, two[1]], [5, one[1]]);
+await A.btn('Reroll phase 4').tap();
+const three = await read();
+eq('only phase 4 rerolled', three.map((x, i) => x === two[i]), [true, true, true, false, true]);
+await p.locator('.open-phase').nth(0).tap(); await p.selectOption('#part-0', 'colorRun');
+for (let i = 0; i < 6; i++) { const more = p.getByRole('button', { name: 'Cards: more' }).first(); if (await more.isEnabled()) await more.tap(); }
+await A.shot('19-phase-editor'); await A.btn('Use this phase').tap();
+await A.btn('★ Save this list as a favorite').tap(); await p.fill('#phases-name', 'Spicy'); await A.btn('Save').tap();
+const spicy = await read();
+await A.shot('20-random');
+await A.btn('Official', p.locator('.tabs').first()).tap(); eq('back to official', (await read()).length, 10);
+await A.btn('★ Spicy').tap(); eq('favorite comes back', await read(), spicy);
+
+// the phone has it all, photo included, and can start its own game
+await p.waitForTimeout(4500);
+await B.p.evaluate(() => dispatchEvent(new Event('online'))); await B.p.waitForTimeout(800);
+await B.shot('01-history');
+await B.btn('Back').tap(); await B.p.waitForSelector('.home'); await B.shot('02-home'); await B.btn('Players').tap();
+await B.p.waitForSelector('.ptile img'); passed++;
+await B.shot('03-players'); await B.btn('Back').tap(); await B.btn('New game').tap(); await B.p.waitForSelector('.chip.saved');
+eq('presets synced', await B.p.locator('.chip.saved button:first-child').allInnerTexts(), ['★ Spicy', '★ Family']);
+for (const n of ['Nora', 'Theo', 'Mabel', 'Gus']) await B.p.locator('.ptile', { hasText: n }).tap();
+await B.shot('04-new'); await B.p.locator('.start').tap(); await B.p.waitForSelector('#hub'); await B.shot('05-table');
+await B.act(1, 'Go out'); await B.score(0, [1]); await B.shot('06-scoring');
+await B.btn('Tap to score your hand', B.seat(2)).tap(); await B.p.waitForTimeout(100); await B.shot('07-hand');
+await B.btn('Back', B.seat(2)).tap();
+await B.score(2, ['S']); await B.score(3, ['W']);
+eq('phone round', [await B.round(), await B.totals()], [2, [5, 0, 15, 25]]);
+await B.menu('Rounds'); await B.shot('08-rounds'); await B.close();
+await B.act(0, 'Fix score'); await B.shot('09-fix'); await B.close();
+
+console.log(`${passed} passed, ${failed} failed`);
+await browser.close();
+process.exit(failed ? 1 : 0);

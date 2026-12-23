@@ -1,4 +1,6 @@
 /// <reference types="vitest/config" />
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -17,7 +19,13 @@ export default defineConfig({
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2,png,svg}'], navigateFallbackDenylist: [/^\/api\//] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,woff2,png,svg}'], globIgnores: ['sw-heal.js'], navigateFallbackDenylist: [/^\/api\//],
+        importScripts: ['/sw-heal.js'],
+        cacheId: 'phasekeeper', // not the default name: files saved under that one may be bad (see public/sw-heal.js) and would be reused
+        // Each file must match its hash, or the update is dropped and tried again later. Right after a deploy, a server may still have old files.
+        manifestTransforms: [(entries) => ({ manifest: entries.map((e) => ({ ...e, integrity: `sha384-${createHash('sha384').update(readFileSync(`dist/${e.url}`)).digest('base64')}` })) })],
+      },
     }),
   ],
   test: { include: ['tests/**/*.test.ts'] },

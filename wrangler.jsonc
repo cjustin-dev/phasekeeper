@@ -6,7 +6,8 @@
   "build": { "command": "npm run build" },
   "assets": {
     "directory": "dist",
-    "not_found_handling": "single-page-application",
+    // Screens live in the hash, so no path needs the home page. A missing file must be an error: phones save what they get.
+    "not_found_handling": "none",
     "run_worker_first": ["/api/*"]
   },
   // The database made in the Cloudflare dashboard. The id is not a secret.

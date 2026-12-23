@@ -1,6 +1,6 @@
 # Phasekeeper progress
 
-Status (2026-12-23): plan and mockup approved by the owner; building.
+Status (2026-12-23): built and tested; waiting for the owner's Cloudflare setup (README.md).
 
 ## Owner decisions
 - The repo starts empty; the first commit is ours.
@@ -33,7 +33,11 @@ Status (2026-12-23): plan and mockup approved by the owner; building.
 - Hand fixes are stored as differences, so they survive edits to earlier rounds. They can move a player up to the last phase but cannot finish it; "Finish game now" in the menu can.
 - "End round, nobody out" in the menu covers a deck that runs out.
 - Random phases are picked from a table of simulated deals (tools/difficulty.ts): average draws to complete each of 495 phases. Easy, normal and hard are ranges of that number.
-- Sync keeps the newest edit of each profile, game or preset. A game is meant to be played on one device at a time.
+- Sync keeps the newest edit of each profile, game or preset, going by the devices' own clocks. One exception: if a game was changed on two devices since they last synced, the copy with more finished rounds wins. Two devices sending the same game within the same moment can still overwrite each other; a game is meant to be played on one device at a time.
+- With "lowest score wins", players tied for lowest replay the last phase even if they had not reached it.
+- "Miss your phase and move on" is off during a tie replay, or everyone would finish at once.
+- Undo steps back through table actions, not card taps ("Take back" does those). Undoing "Go out" returns to play and drops the hands counted since.
+- Several players can have their actions open at once. Choosing a skip closes them all, so every whole square is a target.
 
 ## Log
 - Mockup built and driven with simulated touch in Chromium at seven sizes (scripts were scratch-only). Fresh-eyes review: 2 findings; 1 fixed (no way back from phone scoring), 1 not reproduced (arrow over "Phase out"). Not tried on a real iPad or Android device.
@@ -41,3 +45,7 @@ Status (2026-12-23): plan and mockup approved by the owner; building.
 - Phase-first tile, whole-tile skip targets, slashed circle, history and all-games screens, phase count 1 to 10 and a winner message added to the mockup. 280 layout checks (14 window sizes, 2 to 6 players, all 10 official phases, before and after laying down): 0 problems. Earlier size-sweep figures are for the older layout.
 - Second fresh-eyes review (script only): 1 finding, fixed (Undo while choosing a skip now only cancels the choice). Own testing found 1 more, fixed (a tied leader's full-screen panel opened behind the other tiles on phones). These fixes were tested, not re-reviewed.
 - App built. 59 unit tests; 19 deliberate breaks of rules, sync and server code, each caught by its named test. tools/e2e.mjs: 44 checks passed. tools/layout.mjs: official phases have no problems at any size; long random phases are tight on 320 px phones.
+- Review 1 (rules, sync, server): 8 findings. Fixed: a stale device could overwrite newer rounds; old games lacked newer rule settings. The rest are decisions listed above, accepted limits, or for the owner to check at setup (wrangler writing database_id).
+- Review 2 (screens): 18 findings. Fixed 11: undo wiping cards others were counting, Edit round leaving "Phased" on, finishing mid-scoring without a warning, one player's swipe closing another's, Random tapped twice dropping locks, saved names replaced without asking or refused silently, typed numbers without a backspace, the round button's label after a win, the winner screen after an undo, "-1 phases". One was a wrong comment. Left as they are: 6 (typing replaces tapped cards; the unsaved-list tab does nothing; a seventh player is saved but not seated; closing a dialog drops its edits; a synced change under an open dialog; the Official tab resets the count to 10).
+- Review 3 (the fixes): 6 findings, one comment corrected. The rest are the same-moment limit above, intended behavior, or data from before the first release.
+- Final run: 63 unit tests; 26 deliberate breaks, each caught by its named test; tools/e2e.mjs 53 passed; tools/layout.mjs 22 of 1920 layouts tight, all with long random phases.

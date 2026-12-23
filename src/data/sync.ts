@@ -45,7 +45,7 @@ async function exchange(sent: Doc[], changes: object[]): Promise<{ more: boolean
 }
 
 async function once(): Promise<void> {
-  // Look before sending: a game that moved on elsewhere must be compared with ours, not overwritten.
+  // Look before sending: a game that moved on elsewhere must be compared with ours, not overwritten. (Checked once, just before sending.)
   for (let r; ; ) { r = await exchange([], []); if (!r) return; if (!r.more) break; }
   for (;;) {
     const { sent, changes } = nextPush(dirtyDocs());

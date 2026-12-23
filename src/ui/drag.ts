@@ -8,8 +8,9 @@ type Drag = { id: number; x: number; y: number; by: number; from: number; moved:
 /**
  * A sideways swipe as the player on that side sees it (`turn` is how far their tile is rotated). Every element follows its
  * own finger, so several players can swipe at once. `by` starts at 0 without a jump; `total` includes the first few px.
+ * `live` moves from the very first px, also while it may still turn out to be a tap.
  */
-export function useSwipe(o: { turn: number; enabled?: boolean; onDown?: () => void; onStart: () => void; onMove: (by: number) => void; onEnd: (total: number, speed: number) => void; onCancel: () => void; onTap?: () => boolean }) {
+export function useSwipe(o: { turn: number; enabled?: boolean; live?: boolean; onDown?: () => void; onStart?: () => void; onMove: (by: number) => void; onEnd: (total: number, speed: number) => void; onCancel: () => void; onTap?: () => boolean }) {
   const drag = useRef<Drag | null>(null);
   const swallow = useRef(false);
   return {
@@ -26,11 +27,11 @@ export function useSwipe(o: { turn: number; enabled?: boolean; onDown?: () => vo
       d.by = (e.clientX - d.x) * Math.cos(a) + (e.clientY - d.y) * Math.sin(a);
       d.at = [...d.at.filter(([t]) => e.timeStamp - t < RECENT), [e.timeStamp, d.by]];
       if (!d.moved) {
-        if (Math.abs(d.by) < GRAB) return;
+        if (Math.abs(d.by) < GRAB) { if (o.live) o.onMove(d.by); return; }
         d.moved = true;
-        d.from = d.by;
+        if (!o.live) d.from = d.by;
         e.currentTarget.setPointerCapture(e.pointerId); // other fingers can work their own tiles meanwhile
-        o.onStart();
+        o.onStart?.();
       }
       o.onMove(d.by - d.from);
     },

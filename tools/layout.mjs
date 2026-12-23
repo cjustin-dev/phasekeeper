@@ -1,7 +1,7 @@
 // Measures the game table at many window sizes: nothing may overflow, the center button may not cover a
 // phase, name or score, and phase words and cards must stay readable. Needs the local server (see e2e.mjs).
 import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
+const engine = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright')[process.env.BROWSER ?? 'chromium'];
 const url = process.env.URL_ ?? 'http://localhost:8788/';
 const K = { s: 'set', r: 'run', c: 'color', q: 'colorRun', e: 'evenOdd' };
 const phase = (k) => k.split('+').map((x) => ({ kind: K[x[0]], n: +x.slice(1) }));
@@ -19,7 +19,7 @@ const game = (n, list, mode) => ({
   mode: mode === 'score' ? 'score' : 'play',
   current: NAMES.slice(0, n).map((_, i) => ({ done: mode === 'score' && i === 0, entry: { cards: [], typed: null, phased: mode === 'down' || (mode === 'score' && i === 0), out: mode === 'score' && i === 0 } })),
 });
-const b = await chromium.launch();
+const b = await engine.launch();
 const p = await b.newPage({ viewport: { width: 800, height: 600 } });
 p.on('pageerror', (e) => { console.log('ERR', e.message); process.exitCode = 1; });
 await p.goto(url);

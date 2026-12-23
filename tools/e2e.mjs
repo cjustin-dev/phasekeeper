@@ -2,41 +2,58 @@
 // First: npm run preview (with PASSCODE=test cards in .dev.vars and a fresh .wrangler folder).
 // Then:  PLAYWRIGHT=/path/to/playwright node tools/e2e.mjs [folder for screenshots]
 import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
+import net from 'node:net';
+const which = process.env.BROWSER ?? 'chromium'; // or webkit (Safari's engine), firefox: there a mouse stands in for swiping fingers
+const engine = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright')[which];
 const URL_ = process.env.URL_ ?? 'http://localhost:8788/';
+// The tablet goes through this relay, so its connection can really be cut. (WebKit's pretend-offline mode also blocks the saved app.)
+const RELAY = 8789;
+const open = new Set();
+const relay = net.createServer((a) => { const b = net.connect(+new URL(URL_).port, 'localhost'); for (const [x, y] of [[a, b], [b, a]]) { open.add(x); x.pipe(y); x.on('error', () => {}); x.on('close', () => { open.delete(x); y.destroy(); }); } });
+const connect = () => new Promise((ok) => relay.listen(RELAY, ok));
+const cut = () => { relay.close(); for (const s of open) s.destroy(); };
+await connect();
 const out = process.argv[2];
 let failed = 0;
 let passed = 0;
 const eq = (name, got, want) => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) passed++; else { failed++; console.log(`FAIL ${name}\n  got  ${a}\n  want ${b}`); } };
-const browser = await chromium.launch();
+const browser = await engine.launch();
 
 async function device(name, width, height) {
-  const c = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+  const c = await browser.newContext({ viewport: { width, height }, hasTouch: true, ...(which === 'firefox' ? {} : { isMobile: true }) });
   const p = await c.newPage();
   p.setDefaultTimeout(8000);
-  p.on('pageerror', (e) => { failed++; console.log(`FAIL ${name} page error: ${e.message}`); });
+  // WebKit also reports a request that was cut off here, even when the app catches it; one it does not catch is a rejection.
+  await p.addInitScript(() => addEventListener('unhandledrejection', (e) => console.error('UNHANDLED ' + e.reason)));
+  p.on('console', (m) => { if (m.text().startsWith('UNHANDLED')) { failed++; console.log(`FAIL ${name} ${m.text()}`); } });
+  p.on('pageerror', (e) => { if (which === 'webkit' && /\/api\/sync due to access control/.test(e.message)) return; failed++; console.log(`FAIL ${name} page error: ${e.message}`); });
   p.on('dialog', (d) => d.accept());
-  const cdp = await c.newCDPSession(p);
-  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+  const cdp = which === 'chromium' ? await c.newCDPSession(p) : null;
+  const touch = async (type, pts) => {
+    if (cdp) return cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    if (type === 'touchEnd') return p.mouse.up();
+    await p.mouse.move(pts[0].x, pts[0].y);
+    if (type === 'touchStart') await p.mouse.down();
+  };
   const d = {
     c, p, touch,
     shot: (n) => out && p.screenshot({ path: `${out}/${name}-${n}.png` }),
     btn: (n, root = p) => root.getByRole('button', { name: n, exact: true }),
     seat: (i) => p.locator(`[data-seat="${i}"]`),
     /** Swipes a tile sideways as its own player sees it: dir -1 opens the actions, 1 closes them. */
-    async swipe(i, dir = -1, sel = `[data-face="${i}"]`) {
+    async swipe(i, dir = -1, sel = `[data-face="${i}"]`, rest = 360) {
       const q = await p.locator(sel).evaluate((f) => { const r = f.getBoundingClientRect(); const a = (parseFloat(f.closest('.tile').style.getPropertyValue('--r')) * Math.PI) / 180; const lip = f.classList.contains('slid') ? f.offsetWidth / 2 - 17 + 45 : 0; /* an open face only shows its edge */ return { x: r.x + r.width / 2 + lip * Math.cos(a), y: r.y + r.height / 2 + lip * Math.sin(a), a }; });
       const at = (k) => [{ x: q.x + dir * k * Math.cos(q.a), y: q.y + dir * k * Math.sin(q.a) }];
       await touch('touchStart', at(-45));
       for (let k = -35; k <= 55; k += 10) { await touch('touchMove', at(k)); await p.waitForTimeout(12); }
       await touch('touchEnd', []);
-      await p.waitForTimeout(360);
+      await p.waitForTimeout(rest);
     },
     async act(i, name) { await d.swipe(i); await d.btn(name, d.seat(i)).tap(); await p.waitForTimeout(260); },
     /** Swipes the hand until the card is well in view, then taps it. */
     async card(i, n) {
       const where = () => p.evaluate(([i, n]) => { const f = document.querySelector(`[data-seat="${i}"] .fan`), c = f.querySelectorAll('.card')[n], x = new DOMMatrix(getComputedStyle(f.firstChild).transform).m41; const l = c.offsetLeft + x, r = l + c.offsetWidth * 0.8; return l < 0 ? 1 : r > f.clientWidth ? -1 : 0; }, [i, n]);
-      for (let k = 0, dir; k < 20 && (dir = await where()); k++) { await d.swipe(i, dir, `[data-seat="${i}"] .fan`); await p.waitForTimeout(700); }
+      for (let k = 0, dir; k < 20 && (dir = await where()); k++) { await d.swipe(i, dir, `[data-seat="${i}"] .fan`); await p.waitForTimeout(1300); }
       await d.seat(i).locator('.card').nth(n).tap({ position: await d.seat(i).locator('.card').nth(n).evaluate((e) => ({ x: e.getBoundingClientRect().width / 2, y: e.getBoundingClientRect().height / 2 })) });
     },
     async score(i, cards, phased) {
@@ -57,7 +74,7 @@ async function device(name, width, height) {
 
 const A = await device('tablet', 1180, 820);
 const { p } = A;
-await p.goto(URL_);
+await p.goto(`http://localhost:${RELAY}/`);
 await A.shot('01-passcode');
 await p.fill('#passcode', 'nope'); await A.btn('Unlock').tap();
 eq('wrong passcode', await p.locator('.error').innerText(), 'That is not it. 4 tries left.');
@@ -176,8 +193,10 @@ const both = (k) => [{ x: m1.x + k, y: m1.y, id: 1 }, { x: m3.x - k, y: m3.y, id
 await A.touch('touchStart', both(0)); for (let k = 10; k <= 80; k += 10) { await A.touch('touchMove', both(k)); await p.waitForTimeout(12); } await A.touch('touchEnd', []);
 const x1 = [await stripX(1), await stripX(3)]; await p.waitForTimeout(250);
 const x2 = [await stripX(1), await stripX(3)];
-eq('both hands moved with their fingers', x1.map((v, k) => v < x0[k] - 40), [true, true]);
-eq('and glide on', x2.map((v, k) => v < x1[k] - 15), [true, true]);
+if (which === 'chromium') { // one mouse cannot swipe two hands
+  eq('both hands moved with their fingers', x1.map((v, k) => v < x0[k] - 40), [true, true]);
+  eq('and glide on', x2.map((v, k) => v < x1[k] - 15), [true, true]);
+} else await A.swipe(3, -1, '[data-seat="3"] .fan', 40);
 await p.touchscreen.tap(m3.x, m3.y); const x3 = await stripX(3); await p.waitForTimeout(400);
 eq('a touch stops the glide', Math.abs(await stripX(3) - x3) < 1, true);
 eq('without picking a card', await p.locator('.card.held').count(), 0);
@@ -188,6 +207,9 @@ await A.btn('Take back', A.seat(3)).tap();
 for (let k = 0; k < 6; k++) await A.swipe(3, -1, '[data-seat="3"] .fan'); await p.waitForTimeout(1000);
 const gap = () => A.seat(3).locator('.fan').evaluate((f) => { const s = f.firstElementChild; return Math.round(f.clientWidth - s.offsetWidth - new DOMMatrix(getComputedStyle(s).transform).m41); });
 eq('swiped to the end', await gap(), 0);
+const e3 = await mid(3); await A.touch('touchStart', [e3]); for (let k = 10; k <= 100; k += 10) await A.touch('touchMove', [{ x: e3.x - k, y: e3.y }]); await p.waitForTimeout(100);
+eq('the end gives a little', await gap() > 20 && await gap() < 45, true);
+await A.touch('touchEnd', []); await p.waitForTimeout(600); eq('and springs back', await gap(), 0);
 await p.setViewportSize({ width: 1366, height: 820 }); await p.waitForTimeout(300);
 eq('no gap on a wider screen', await gap(), 0);
 await p.setViewportSize({ width: 1180, height: 820 }); await p.waitForTimeout(300);
@@ -245,7 +267,7 @@ await A.menu('Phases'); await A.shot('14-phases'); await A.close();
 // offline: the app itself reloads, play goes on, and it syncs when the connection returns
 await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active);
 await p.reload(); await p.waitForSelector('#hub');
-await A.c.setOffline(true);
+cut();
 await p.reload(); await p.waitForSelector('#hub');
 await A.act(2, 'Go out'); await A.score(0, [1], true); await A.score(1, [2], true); await A.score(3, [3], true);
 eq('played offline', [await A.round(), await A.totals(), await A.phases()], [3, [15, 20, 0, 40], [3, 3, 3, 2]]);
@@ -256,7 +278,7 @@ await B.p.fill('#passcode', 'test cards'); await B.btn('Unlock').tap(); await B.
 await B.btn('History').tap();
 const going = await B.p.locator('.games b').innerText();
 eq('the phone does not have the offline round yet', going === 'Round 3, still going', false);
-await A.c.setOffline(false);
+await connect();
 await p.evaluate(() => dispatchEvent(new Event('online')));
 await p.waitForTimeout(1500);
 await B.p.evaluate(() => dispatchEvent(new Event('online')));
@@ -330,5 +352,6 @@ await B.menu('Rounds'); await B.shot('08-rounds'); await B.close();
 await B.act(0, 'Fix score'); await B.shot('09-fix'); await B.close();
 
 console.log(`${passed} passed, ${failed} failed`);
+cut();
 await browser.close();
 process.exit(failed ? 1 : 0);

@@ -50,7 +50,7 @@ export function Tile(p: Props) {
           </div>
         )}
         <Face {...p} canSlide={play && active && p.skipFrom === null}>
-          <Art id={seat.graphic} />
+          {!scoring && <Art id={seat.graphic} />}
           {scoring
             ? <Hand g={g} i={i} turn={p.turn} full={full} onBack={() => p.onOpen(false)} strip={<PhaseStrip phase={phase} number={number} right={nameAndTotal} />} />
             : <Front {...p} number={number} active={active} />}

@@ -1,6 +1,6 @@
 // Replays the white screen of 2026-12-23: an update taken while a deploy was still rolling out, and the recovery from it.
 // BUILDS is a folder with four copies of dist: old (a8c5531), bad (the commit before public/sw-heal.js), fix (that commit), next (any later change).
-// Then: BUILDS=... PLAYWRIGHT=/path/to/playwright node tools/rollout.mjs chromium (or firefox), and read the nine lines: only line 3 may say WHITE, and the open page must be left alone.
+// Then: BUILDS=... PLAYWRIGHT=/path/to/playwright node tools/rollout.mjs chromium (or firefox), and read the output: only line 3 may say WHITE, and the open page must be left alone.
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const root = process.env.BUILDS;

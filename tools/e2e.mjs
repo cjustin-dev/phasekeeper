@@ -101,6 +101,7 @@ await A.seat(3).tap();
 eq('seats swapped', await p.locator('.place b').allInnerTexts(), ['Nora', 'Theo', 'Mabel', 'Gus']);
 const planned = await places(p, '.place b');
 await A.btn('Back').tap(); await p.waitForSelector('.start'); eq('back keeps the players', await p.locator('.ptile[aria-pressed=true]').count(), 4);
+await p.goBack(); await p.waitForTimeout(200); eq('the back button does not reopen the seat check', [await p.locator('#ready').count(), await p.locator('.ptile[aria-pressed=true]').count()], [0, 4]);
 await p.locator('.start').tap(); await A.btn('Start').tap();
 await p.waitForSelector('#hub');
 await A.shot('06-table');

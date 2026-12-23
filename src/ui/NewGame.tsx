@@ -4,7 +4,7 @@ import { get, getLocal, setLocal, useStore } from '../data/store';
 import { newGame } from '../rules/engine';
 import { withDefaults } from '../rules/rules';
 import { Art, Avatar, paint } from './look';
-import { go } from './nav';
+import { go, goBack } from './nav';
 import { Page } from './Page';
 import { PhasePicker, officialSetup, type PhaseSetup } from './PhasePicker';
 import { ProfileSheet, newId, profiles } from './Players';
@@ -37,7 +37,7 @@ export function NewGame({ placing }: { placing: boolean }) {
     go('game');
   };
   if (placing && seats.length > 1) return (
-    <SeatCheck seats={seats.map((id) => ({ id, data: get('profile', id)! }))} onStart={start} onBack={() => go('new')}
+    <SeatCheck seats={seats.map((id) => ({ id, data: get('profile', id)! }))} onStart={start} onBack={() => goBack('new')}
       onSwap={(a, b) => setS({ ...s, dealer, seats: seats.map((x) => (x === a ? b : x === b ? a : x)) })} />
   );
   return (

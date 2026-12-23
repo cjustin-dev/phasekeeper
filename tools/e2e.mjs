@@ -19,7 +19,7 @@ async function device(name, width, height) {
   const cdp = await c.newCDPSession(p);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
   const d = {
-    c, p,
+    c, p, touch,
     shot: (n) => out && p.screenshot({ path: `${out}/${name}-${n}.png` }),
     btn: (n, root = p) => root.getByRole('button', { name: n, exact: true }),
     seat: (i) => p.locator(`[data-seat="${i}"]`),
@@ -30,7 +30,7 @@ async function device(name, width, height) {
       await touch('touchStart', at(-45));
       for (let k = -35; k <= 55; k += 10) { await touch('touchMove', at(k)); await p.waitForTimeout(12); }
       await touch('touchEnd', []);
-      await p.waitForTimeout(280);
+      await p.waitForTimeout(360);
     },
     async act(i, name) { await d.swipe(i); await d.btn(name, d.seat(i)).tap(); await p.waitForTimeout(260); },
     async score(i, cards, phased) {
@@ -99,6 +99,26 @@ await A.shot('06-table');
 eq('start', [await A.round(), await A.totals(), await A.phases()], [1, [0, 0, 0, 0], [1, 1, 1, 1]]);
 eq('dealer', await p.locator('[data-seat]', { has: p.locator('.tag.dealer') }).locator('.who b').innerText(), 'Theo');
 
+// the round card sits on the seam between the sides, also when a status bar pushes the table down, and turns once a minute
+const seam = () => p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const [a, b] = [...document.querySelectorAll('.side')].map((e) => e.getBoundingClientRect()); const h = r('#hub'), c = r('#hub .turn'); return [h, c].map((x) => [Math.abs(x.left + x.width / 2 - (a.left + a.right) / 2) < 0.6, Math.abs(x.top + x.height / 2 - (a.bottom + b.top) / 2) < 0.6]); });
+eq('round card centered', await seam(), [[true, true], [true, true]]);
+await p.addStyleTag({ content: '#table{padding-top:40px!important}' });
+eq('round card centered under a status bar', await seam(), [[true, true], [true, true]]);
+await p.locator('style').last().evaluate((e) => e.remove());
+const angle = () => p.locator('#hub .turn').evaluate((e) => { const m = new DOMMatrix(getComputedStyle(e).transform); return Math.atan2(m.b, m.a) * 180 / Math.PI; });
+const a0 = await angle(); await p.waitForTimeout(2000); const turned = (await angle() - a0 + 360) % 360;
+eq('about 6 degrees a second', turned > 10 && turned < 16, true);
+
+// a short quick flick is enough; the same distance done slowly is not
+for (const [name, wait, want] of [['flick', 8, 1], ['slow nudge', 120, 0]]) {
+  const f = await p.locator('[data-face="3"]').boundingBox(); const fx = f.x + f.width / 2, fy = f.y + f.height / 2;
+  await A.touch('touchStart', [{ x: fx, y: fy }]);
+  for (let k = 9; k <= 45; k += 9) { await A.touch('touchMove', [{ x: fx - k, y: fy }]); await p.waitForTimeout(wait); }
+  await A.touch('touchEnd', []); await p.waitForTimeout(400);
+  eq(name, await p.locator('.faceplate.slid').count(), want);
+  if (want) { await A.swipe(3, 1); await p.waitForTimeout(100); }
+}
+
 // laying down keeps the round going
 await A.act(1, 'Phase');
 eq('phase noted', await A.seat(1).locator('.ban.note').innerText(), '✓ Phase down');
@@ -133,6 +153,10 @@ await A.swipe(0, -1, '[data-seat="0"] .fan');
 eq('hand swipes on the far side', await A.seat(0).locator('.fan').evaluate((e) => e.scrollLeft > 40), true);
 await A.shot('10-scoring');
 eq('phase stays visible while scoring', await A.phases(), [1, 1, 1, 1]);
+for (const n of [0, 1, 2, 3]) await A.seat(0).locator('.card').nth(n).tap(); // one card of each color
+eq('the count can be read on every card color', await A.seat(0).locator('.card i').evaluateAll((x) => x.map((e) => [e.textContent, getComputedStyle(e).color, getComputedStyle(e).backgroundColor])), Array(4).fill(['1', 'rgb(255, 255, 255)', 'rgb(27, 22, 38)']));
+await A.shot('10b-counts');
+for (let k = 0; k < 4; k++) await A.btn('Take back', A.seat(0)).tap();
 await A.score(0, [1, 9, 10]);
 await A.score(1, ['S', 'W']);
 eq('waits for the last player', await A.round(), 1);

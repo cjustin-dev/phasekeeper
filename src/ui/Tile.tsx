@@ -8,6 +8,8 @@ import { Art, Hero, PhaseStrip, SeatAvatar, cardColor, paint } from './look';
 const HAND: Card[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 'S', 'W'];
 const cardName = (c: Card) => (c === 'S' ? 'Skip' : c === 'W' ? 'Wild' : String(c));
 const LIP = 34; // how much of the face stays in view when it is slid aside
+const GRAB = 8; // px a finger moves before it counts as a swipe
+const FLICK = 0.35; // px per ms: a fast swipe counts however short it is
 
 type Props = {
   g: Game; st: E.Standing; i: number; turn: number; quarter: boolean; mid: boolean;
@@ -66,27 +68,28 @@ function SkipButton({ g, i, onSkipFrom, onSlide }: Props) {
 /** The front of the tile. A sideways drag, in the direction the player sees it, slides it off its actions. */
 function Face({ i, turn, slid, onSlide, canSlide, children }: Props & { canSlide: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; x: number; y: number; by: number; moved: boolean } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; by: number; from: number; room: number; moved: boolean; at: [time: number, by: number][] } | null>(null);
   const swallow = useRef(false);
   const settle = () => { const f = ref.current!; f.classList.remove('drag'); f.style.transform = ''; };
 
   const down = (e: PointerEvent) => {
     swallow.current = false;
-    if (canSlide && !drag.current) drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, by: 0, moved: false };
+    if (canSlide && !drag.current) drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, by: 0, from: 0, room: ref.current!.offsetWidth - LIP, moved: false, at: [[e.timeStamp, 0]] };
   };
   const move = (e: PointerEvent) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const a = (turn * Math.PI) / 180;
     d.by = (e.clientX - d.x) * Math.cos(a) + (e.clientY - d.y) * Math.sin(a);
+    d.at = [...d.at.filter(([t]) => e.timeStamp - t < 80), [e.timeStamp, d.by]];
     if (!d.moved) {
-      if (Math.abs(d.by) < 10) return;
+      if (Math.abs(d.by) < GRAB) return;
       d.moved = true;
+      d.from = d.by; // start moving from here, without a jump
       ref.current!.setPointerCapture(e.pointerId); // other fingers can work their own tiles meanwhile
       ref.current!.classList.add('drag');
     }
-    const room = ref.current!.offsetWidth - LIP;
-    ref.current!.style.transform = `translateX(${Math.max(-room, Math.min(0, (slid ? -room : 0) + d.by))}px)`;
+    ref.current!.style.transform = `translateX(${Math.max(-d.room, Math.min(0, (slid ? -d.room : 0) + d.by - d.from))}px)`;
   };
   const up = (e: PointerEvent) => {
     const d = drag.current;
@@ -95,8 +98,11 @@ function Face({ i, turn, slid, onSlide, canSlide, children }: Props & { canSlide
     if (d.moved) {
       swallow.current = true; // the click that follows a drag is not a tap
       settle();
-      if (d.by < -50) onSlide(true);
-      else if (d.by > 50) onSlide(false);
+      // A flick goes the way the finger was going; a slow drag by how far it got.
+      const recent = d.at.filter(([t]) => e.timeStamp - t < 80);
+      const speed = recent.length > 1 ? (d.by - recent[0][1]) / Math.max(1, e.timeStamp - recent[0][0]) : 0;
+      if (Math.abs(speed) > FLICK) onSlide(speed < 0);
+      else if (Math.abs(d.by) > 50) onSlide(d.by < 0);
     } else if (slid) { swallow.current = true; onSlide(false); }
   };
   return (

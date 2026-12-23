@@ -92,7 +92,7 @@ export function Table() {
   return (
     <main id="table" ref={ref} className={wide ? 'wide' : ''}>
       {side(first, wide ? 180 : 90)}
-      <button id="hub" onClick={() => setMenu(true)} aria-label={`Round ${st.winners ? g.rounds.length : E.roundNumber(g)}. Open the game menu`}>Round<span className="num">{st.winners ? g.rounds.length : E.roundNumber(g)}</span></button>
+      <div className="seam"><button id="hub" onClick={() => setMenu(true)} aria-label={`Round ${st.winners ? g.rounds.length : E.roundNumber(g)}. Open the game menu`}><span className="turn">Round<span className="num">{st.winners ? g.rounds.length : E.roundNumber(g)}</span></span></button></div>
       {side(second, wide ? 0 : -90)}
       {menu && (
         <div id="menu" onClick={(e) => { if (e.target === e.currentTarget) setMenu(false); }}>

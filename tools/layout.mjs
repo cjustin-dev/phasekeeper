@@ -49,10 +49,11 @@ for (const seats of [2, 3, 4, 5, 6]) for (const list of [0, 1, 2]) for (const mo
       if (mode === 'actions') { await p.evaluate((i) => document.querySelector(`[data-seat="${i}"] .grip`).click(), t); await p.waitForTimeout(20); }
       const r = await p.evaluate(({ mode, t }) => {
         const o = new Set();
-        const hub = document.querySelector('#hub').getBoundingClientRect();
+        const hub = document.querySelector('#hub').getBoundingClientRect(); // the circle the round card turns in
         const open = document.querySelector('.cell.open');
         const rng = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
-        const hits = (q) => !open && q.width && q.left < hub.right - 2 && q.right > hub.left + 2 && q.top < hub.bottom - 2 && q.bottom > hub.top + 2;
+        const hx = hub.left + hub.width / 2, hy = hub.top + hub.height / 2;
+        const hits = (q) => !open && q.width && Math.hypot(Math.max(q.left - hx, 0, hx - q.right), Math.max(q.top - hy, 0, hy - q.bottom)) < hub.width / 2 - 2;
         const over = (e, name) => { if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) o.add(`${name} over ${e.scrollWidth - e.clientWidth},${e.scrollHeight - e.clientHeight}`); };
         for (const cell of document.querySelectorAll('.cell')) {
           if (open && cell !== open) continue;

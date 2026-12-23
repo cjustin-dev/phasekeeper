@@ -24,7 +24,7 @@ Status (2026-12-23): live on Cloudflare; next is a try on the real tablet.
 - Tapping "Go out" also marks that player as phased (you cannot go out without laying down). "Phased" can still be corrected while scoring.
 
 ## Next
-- Owner: unlock it on the real tablet. Checked live 2026-12-23: the app loads, sync answers 401 without the passcode, and a wrong passcode is counted (so PASSCODE and the `attempts` table exist). The `docs` table is not checked: that needs the passcode.
+- Owner: works on their phone and tablet, players sync between them (2026-12-23), so the `docs` table exists. To confirm on the tablet: the smoother swiping and card scrolling, and the turning round card.
 - Not tried on a real device: swiping a hand of cards on the sideways tiles (phones held upright, 3 to 6 players) in iOS Safari, keeping the screen awake, installing.
 
 ## Decided while building
@@ -49,3 +49,5 @@ Status (2026-12-23): live on Cloudflare; next is a try on the real tablet.
 - Review 2 (screens): 18 findings. Fixed 11: undo wiping cards others were counting, Edit round leaving "Phased" on, finishing mid-scoring without a warning, one player's swipe closing another's, Random tapped twice dropping locks, saved names replaced without asking or refused silently, typed numbers without a backspace, the round button's label after a win, the winner screen after an undo, "-1 phases". One was a wrong comment. Left as they are: 6 (typing replaces tapped cards; the unsaved-list tab does nothing; a seventh player is saved but not seated; closing a dialog drops its edits; a synced change under an open dialog; the Official tab resets the count to 10).
 - Review 3 (the fixes): 6 findings, one comment corrected. The rest are the same-moment limit above, intended behavior, or data from before the first release.
 - Final run: 63 unit tests; 26 deliberate breaks, each caught by its named test; tools/e2e.mjs 53 passed; tools/layout.mjs 22 of 1920 layouts tight, all with long random phases.
+- After the first real use (owner, 2026-12-23): the card count was black on black on yellow cards (the badge had no text color of its own); swiping and scrolling felt slow; the round card was off center. Now: the leader glow fades by opacity instead of animating its shadow, which had redrawn the tile on every frame (redraws in a CPU-slowed Chromium: idle 244 to 0, swiping 570 to 40, scrolling the hand 572 to 2); swipes start without a jump and a flick counts; the round card hangs on the seam between the sides and turns once a minute.
+- Found on the way: closing or reloading the app right after a tap could lose that tap (78 of 80 quick reloads in Chromium, 0 of 80 once each save commits at once). An earlier 25-reload test with scripted clicks had missed it and it was put down to the test's timing.

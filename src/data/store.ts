@@ -30,6 +30,7 @@ function write(store: 'docs' | 'local', items: unknown[]) {
     const tx = db.transaction(store, 'readwrite');
     for (const x of items) tx.objectStore(store).put(x);
     tx.onerror = tx.onabort = () => failed(tx.error);
+    tx.commit?.(); // save now: without this, closing the app right after a tap can lose that tap
   } catch (e) { failed(e); }
 }
 

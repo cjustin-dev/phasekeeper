@@ -8,7 +8,7 @@ body{background:var(--ground);color:#fff;font:700 16px/1.25 Nunito,system-ui,san
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 .num{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:.9}
-#table{padding-top:max(6px,env(safe-area-inset-top))!important;padding-bottom:max(6px,env(safe-area-inset-bottom))!important;flex:1;min-height:0;display:flex;gap:6px;padding:6px;position:relative}
+#table{padding-top:max(6px,env(safe-area-inset-top))!important;padding-bottom:max(6px,env(safe-area-inset-bottom))!important;flex:1;min-height:0;display:flex;padding:6px;position:relative}
 #table.wide{flex-direction:column}
 .side{flex:1;display:flex;gap:6px;min-height:0}
 #table:not(.wide) .side{flex-direction:column}
@@ -17,9 +17,10 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 .tile{position:absolute;left:50%;top:50%;width:100cqw;height:100cqh;transform:translate(-50%,-50%) rotate(var(--r));container-type:size;border-radius:22px;background:var(--c);color:var(--t);overflow:hidden}
 .cell.q .tile{width:100cqh;height:100cqw}
 .cell.lead:not(.open){z-index:1}
-.cell.lead .tile{box-shadow:0 0 0 5px #fff,0 0 26px 9px #fff9}
-.cell.lead .tile{animation:glow 2.4s ease-in-out infinite alternate}
-@keyframes glow{to{box-shadow:0 0 0 5px #fff,0 0 12px 4px #fff7}}
+/* Endless animations may only change opacity or transform. Anything else redraws the tile on every frame and makes swiping lag. */
+.cell.lead .tile{box-shadow:0 0 0 5px #fff}
+.cell.lead:not(.open)::before{content:"";position:absolute;inset:0;border-radius:22px;box-shadow:0 0 26px 9px #fff9;will-change:opacity;animation:fade 2.4s ease-in-out infinite alternate}
+@keyframes fade{to{opacity:.35}}
 .in{position:absolute;inset:0;padding:clamp(7px,3.4cqh,16px) clamp(8px,3.4cqw,20px);display:flex;flex-direction:column;gap:clamp(4px,2.2cqh,12px)}
 .art{position:absolute;inset:0;width:100%;height:100%;opacity:.16}
 .top{display:flex;align-items:flex-start;gap:8px;font-weight:900;font-size:clamp(16px,7cqh,24px);line-height:1.1;padding-inline:26px}
@@ -49,15 +50,16 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 .ht{position:relative;z-index:2;pointer-events:none;text-shadow:0 0 6px var(--c),0 0 3px var(--c),0 0 12px var(--c)}
 .cover svg{position:absolute;inset:0;margin:auto;height:94cqh;width:94cqw}
 .cover em{position:absolute;bottom:3cqh;font-style:normal;background:var(--ink);color:#fff;border-radius:99px;padding:6px 16px;font-size:clamp(14px,5.5cqh,19px);white-space:nowrap}
-.pick{box-shadow:inset 0 0 0 7px #fff;animation:pick .8s ease-in-out infinite alternate}
+.pick{box-shadow:inset 0 0 0 3px #fff}
+.pick::after{content:"";position:absolute;inset:0;border-radius:22px;box-shadow:inset 0 0 0 7px #fff;will-change:opacity;animation:fade .8s ease-in-out infinite alternate}
 .pick em{background:#fff;color:var(--ink);font:400 clamp(20px,9cqh,34px)/1.1 "Lilita One",Impact,sans-serif}
-@keyframes pick{to{box-shadow:inset 0 0 0 3px #fff}}
 .grip{position:absolute;right:0;top:38%;margin-top:-34px;width:44px;height:68px;display:grid;place-items:center;opacity:.75}
 .grip svg{width:18px}
-.faceplate{position:absolute;inset:0;border-radius:22px;background:var(--c);overflow:hidden;touch-action:none;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.faceplate{position:absolute;inset:0;border-radius:22px;background:var(--c);overflow:hidden;touch-action:none;will-change:transform;transition:transform .3s cubic-bezier(.22,1,.36,1)}
 .faceplate.drag{transition:none}
 .faceplate.slid{transform:translateX(calc(-100% + 34px))}
-.faceplate.slid .in{visibility:hidden}
+.faceplate.slid .in{visibility:hidden;transition:visibility 0s .3s}
+.faceplate.drag .in{visibility:visible;transition:none}
 .back{position:absolute;inset:0 0 0 34px;color:#fff;background:#262331;border-radius:0 22px 22px 0;padding:clamp(7px,3.4cqh,16px) clamp(8px,3cqw,18px);display:flex;flex-direction:column;gap:clamp(5px,2.4cqh,12px)}
 .big{flex:1;display:flex;gap:8px;min-height:44px}
 .back .lay{background:var(--c)!important;color:var(--t)!important}
@@ -85,7 +87,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 .two button,.foot button{min-height:44px;border-radius:12px;background:#0003;padding:0 12px;font-size:clamp(14px,4cqw,18px);font-weight:900}
 .two button{flex:1}
 .two button[aria-pressed=true]{background:#fff;color:var(--ink)}
-.two{gap:76px;padding-inline:26px}
+.two{gap:92px;padding-inline:26px}
 .two button{padding:0 4px;line-height:1.1}
 .two.full{gap:8px;padding-inline:0}
 .cell.mid .top{padding-inline:0!important}
@@ -99,16 +101,20 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 .fan::-webkit-scrollbar{display:none}
 .card{flex:none;position:relative;height:min(82cqh,210px);aspect-ratio:5/7;margin-right:calc(min(82cqh,210px)*-.16);border-radius:12%/8.6%;background:var(--k);color:#fff;border:clamp(3px,2.4cqh,6px) solid #fff;box-shadow:-3px 2px 8px #0005;transform:rotate(var(--a));transition:transform .15s}
 .card.held{transform:rotate(var(--a)) translateY(-7%)}
-.card:active{transform:rotate(var(--a)) translateY(-11%)}
 .card .num{font-size:min(44cqh,110px)}
 .card .num.s{font-size:min(20cqh,48px)}
 .card small{position:absolute;left:8%;top:4%;font:400 min(14cqh,30px)/1 "Lilita One",Impact,sans-serif}
-.card i{position:absolute;left:6%;bottom:4%;min-width:30px;height:30px;border-radius:15px;background:var(--ink);border:2px solid #fff;font:900 16px/26px Nunito,sans-serif;text-align:center;z-index:2}
+.card i{position:absolute;left:6%;bottom:4%;min-width:30px;height:30px;border-radius:15px;background:var(--ink);color:#fff;border:2px solid #fff;font:900 16px/26px Nunito,sans-serif;text-align:center;z-index:2}
 .pad{height:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 14px}
 .pad button{background:#fff;color:var(--ink);border-radius:10px;font-size:min(26cqh,34px)}
-#hub{position:absolute;left:50%;top:50%;width:62px;height:76px;margin:-38px 0 0 -31px;border-radius:14px;background:var(--ground);border:3px solid #fff;z-index:3;font-size:13px;line-height:1.1;transform:rotate(-8deg)}
-#hub .num{display:block;font-size:30px}
-@media(max-width:500px),(max-height:500px){#hub{width:46px;height:54px;margin:-27px 0 0 -23px;font-size:0;border-width:2px;border-radius:10px}#hub .num{font-size:28px}}
+/* The seam between the two sides. The round card hangs on its middle, so it stays centered whatever the safe areas are. */
+.seam{flex:0 0 6px;position:relative;z-index:3}
+/* The button is the circle the card turns in; it holds still, so it is easy to hit. */
+#hub{--w:54px;--h:66px;position:absolute;left:50%;top:50%;width:86px;height:86px;margin:-43px;border-radius:50%;display:grid;place-items:center}
+#hub .turn{width:var(--w);height:var(--h);display:grid;place-content:center;text-align:center;border-radius:13px;background:var(--ground);border:3px solid #fff;font-size:13px;line-height:1.1;will-change:transform;animation:turn 60s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+#hub .num{display:block;font-size:28px}
+@media(max-width:500px),(max-height:500px){#hub{--w:40px;--h:48px;width:62px;height:62px;margin:-31px}#hub .turn{font-size:0;border-width:2px;border-radius:10px}#hub .num{font-size:25px}.two{gap:76px}.two.full{gap:8px}}
 #menu{position:absolute;inset:0;z-index:9;background:#08070ce6;display:grid;place-content:center;justify-items:center;gap:22px;padding:16px}
 #menu .grid{display:grid;grid-template-columns:repeat(3,minmax(0,150px));gap:14px}
 #menu .grid button{min-height:112px;border-radius:18px;background:#2a2636;font-size:16px;display:grid;place-content:center;justify-items:center;gap:10px;padding:8px}

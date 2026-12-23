@@ -142,8 +142,6 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #menu .x svg{width:26px}
 #menu p{font-size:14px;min-height:20px;text-align:center}
 @container (max-height:235px){
-.place{justify-content:center;padding-bottom:0}
-.place .av{display:none}
 .in{padding:6px 8px;gap:4px}
 .top{font-size:15px;gap:5px;padding-inline:14px}
 .top>.av{width:26px}
@@ -170,6 +168,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 .phase{padding:4px 8px;gap:6px}
 .minis{margin-top:3px}
 }
+@container (max-height:190px){.place .av{display:none}}
 @container (max-width:290px){.top>.av{display:none}.cell.mid .who{max-width:calc(50cqw - 42px)}.top{padding-inline:24px 8px}}
 @container (max-width:215px){.phase .w,.score .phase .w{font-size:13px}.mc,.score .mc{width:10px;font-size:8px}.g{gap:1px}.minis{gap:3px}.ban{font-size:13px}.back .phase .r .num{font-size:18px}.pts{font-size:0}.hm .g{gap:2px}}
 .phase .r{max-width:26cqw}

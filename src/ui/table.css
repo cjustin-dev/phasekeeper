@@ -105,10 +105,11 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 .foot .done{background:var(--ink);color:#fff;padding:0 20px}
 .foot button:disabled{opacity:.4}
 .hand{flex:1;min-height:0;container-type:size;margin-inline:calc(-1*clamp(8px,3.4cqw,20px))}
-.fan{height:100%;display:flex;align-items:center;overflow-x:auto;scrollbar-width:none;padding:0 30px;touch-action:pan-x pan-y;overscroll-behavior:contain}
-.fan::-webkit-scrollbar{display:none}
-.card{flex:none;position:relative;height:min(82cqh,210px);aspect-ratio:5/7;margin-right:calc(min(82cqh,210px)*-.16);border-radius:12%/8.6%;background:var(--k);color:#fff;border:clamp(3px,2.4cqh,6px) solid #fff;box-shadow:-3px 2px 8px #0005;transform:rotate(var(--a));transition:transform .15s}
-.card.held{transform:rotate(var(--a)) translateY(-7%)}
+/* No tilt and no soft shadows on the cards: they made the hand stutter in Firefox on a phone. */
+.fan{height:100%;overflow:clip;touch-action:none}
+.strip{height:100%;width:max-content;position:relative;display:flex;align-items:center;padding:0 calc(30px + min(82cqh,210px)*.16) 0 30px;will-change:transform}
+.card{flex:none;position:relative;height:min(82cqh,210px);aspect-ratio:5/7;margin-right:calc(min(82cqh,210px)*-.16);border-radius:12%/8.6%;background:var(--k);color:#fff;border:clamp(3px,2.4cqh,6px) solid #fff;touch-action:none;transition:transform .15s}
+.card.held{transform:translateY(-7%)}
 .card .num{font-size:min(44cqh,110px)}
 .card .num.s{font-size:min(20cqh,48px)}
 .card small{position:absolute;left:8%;top:4%;font:400 min(14cqh,30px)/1 "Lilita One",Impact,sans-serif}

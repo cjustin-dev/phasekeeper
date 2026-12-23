@@ -33,10 +33,16 @@ async function device(name, width, height) {
       await p.waitForTimeout(360);
     },
     async act(i, name) { await d.swipe(i); await d.btn(name, d.seat(i)).tap(); await p.waitForTimeout(260); },
+    /** Swipes the hand until the card is well in view, then taps it. */
+    async card(i, n) {
+      const where = () => p.evaluate(([i, n]) => { const f = document.querySelector(`[data-seat="${i}"] .fan`), c = f.querySelectorAll('.card')[n], x = new DOMMatrix(getComputedStyle(f.firstChild).transform).m41; const l = c.offsetLeft + x, r = l + c.offsetWidth * 0.8; return l < 0 ? 1 : r > f.clientWidth ? -1 : 0; }, [i, n]);
+      for (let k = 0, dir; k < 20 && (dir = await where()); k++) { await d.swipe(i, dir, `[data-seat="${i}"] .fan`); await p.waitForTimeout(700); }
+      await d.seat(i).locator('.card').nth(n).tap({ position: await d.seat(i).locator('.card').nth(n).evaluate((e) => ({ x: e.getBoundingClientRect().width / 2, y: e.getBoundingClientRect().height / 2 })) });
+    },
     async score(i, cards, phased) {
       const open = d.btn('Tap to score your hand', d.seat(i));
       if (await open.count()) await open.tap();
-      for (const c of cards) await d.seat(i).locator('.card').nth(c === 'S' ? 12 : c === 'W' ? 13 : c - 1).tap();
+      for (const c of cards) await d.card(i, c === 'S' ? 12 : c === 'W' ? 13 : c - 1);
       if (phased) await d.btn('I phased', d.seat(i)).tap();
       await d.btn('Done', d.seat(i)).tap();
     },
@@ -158,12 +164,29 @@ await A.swipe(0, 1);
 await A.act(2, 'Go out');
 eq('scoring', [await A.round(), await p.locator('.fan').count()], [1, 3]);
 await A.swipe(3, -1, '[data-seat="3"] .fan');
-eq('hand swipes on the near side', await A.seat(3).locator('.fan').evaluate((e) => e.scrollLeft > 40), true);
+eq('hand swipes on the near side', await A.seat(3).locator('.strip').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41 < -40), true);
 await A.swipe(0, -1, '[data-seat="0"] .fan');
-eq('hand swipes on the far side', await A.seat(0).locator('.fan').evaluate((e) => e.scrollLeft > 40), true);
+eq('hand swipes on the far side', await A.seat(0).locator('.strip').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41 < -40), true);
+// two players flick their hands at the same moment; each keeps gliding after the finger is gone, and no card gets picked
+const stripX = (i) => A.seat(i).locator('.strip').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
+const mid = async (i) => { const b = await A.seat(i).locator('.fan').boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+for (const i of [1, 3]) { await A.swipe(i, 1, `[data-seat="${i}"] .fan`); await A.swipe(i, 1, `[data-seat="${i}"] .fan`); } await p.waitForTimeout(900);
+const [m1, m3] = [await mid(1), await mid(3)]; const x0 = [await stripX(1), await stripX(3)];
+const both = (k) => [{ x: m1.x + k, y: m1.y, id: 1 }, { x: m3.x - k, y: m3.y, id: 2 }]; // seat 1 sits opposite, so its own left is our right
+await A.touch('touchStart', both(0)); for (let k = 10; k <= 80; k += 10) { await A.touch('touchMove', both(k)); await p.waitForTimeout(12); } await A.touch('touchEnd', []);
+const x1 = [await stripX(1), await stripX(3)]; await p.waitForTimeout(250);
+const x2 = [await stripX(1), await stripX(3)];
+eq('both hands moved with their fingers', x1.map((v, k) => v < x0[k] - 40), [true, true]);
+eq('and glide on', x2.map((v, k) => v < x1[k] - 15), [true, true]);
+await p.touchscreen.tap(m3.x, m3.y); const x3 = await stripX(3); await p.waitForTimeout(400);
+eq('a touch stops the glide', Math.abs(await stripX(3) - x3) < 1, true);
+eq('without picking a card', await p.locator('.card.held').count(), 0);
+await p.touchscreen.tap(m3.x, m3.y); await p.waitForTimeout(100);
+eq('the next tap does pick one', await A.seat(3).locator('.card.held').count(), 1);
+await A.btn('Take back', A.seat(3)).tap();
 await A.shot('10-scoring');
 eq('phase stays visible while scoring', await A.phases(), [1, 1, 1, 1]);
-for (const n of [0, 1, 2, 3]) await A.seat(0).locator('.card').nth(n).tap(); // one card of each color
+for (const n of [0, 1, 2, 3]) await A.card(0, n); // one card of each color
 eq('the count can be read on every card color', await A.seat(0).locator('.card i').evaluateAll((x) => x.map((e) => [e.textContent, getComputedStyle(e).color, getComputedStyle(e).backgroundColor])), Array(4).fill(['1', 'rgb(255, 255, 255)', 'rgb(27, 22, 38)']));
 await A.shot('10b-counts');
 for (let k = 0; k < 4; k++) await A.btn('Take back', A.seat(0)).tap();

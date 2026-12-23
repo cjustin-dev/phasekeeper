@@ -1,6 +1,6 @@
 # Phasekeeper progress
 
-Status (2026-12-23): built and tested; waiting for the owner's Cloudflare setup (README.md).
+Status (2026-12-23): live on Cloudflare; next is a try on the real tablet.
 
 ## Owner decisions
 - The repo starts empty; the first commit is ours.
@@ -24,7 +24,7 @@ Status (2026-12-23): built and tested; waiting for the owner's Cloudflare setup 
 - Tapping "Go out" also marks that player as phased (you cannot go out without laying down). "Phased" can still be corrected while scoring.
 
 ## Next
-- Owner: Cloudflare setup in the dashboard (their choice over the command line). Database ID received 2026-12-23 and committed; tables, GitHub import and PASSCODE not confirmed yet. Then try it on the real tablet.
+- Owner: unlock it on the real tablet. Checked live 2026-12-23: the app loads, sync answers 401 without the passcode, and a wrong passcode is counted (so PASSCODE and the `attempts` table exist). The `docs` table is not checked: that needs the passcode.
 - Not tried on a real device: swiping a hand of cards on the sideways tiles (phones held upright, 3 to 6 players) in iOS Safari, keeping the screen awake, installing.
 
 ## Decided while building

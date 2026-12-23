@@ -6,6 +6,7 @@ import { cardColor, paint } from './look';
 import { FinishSheet, FixSheet, PhasesSheet, RulesSheet } from './Panels';
 import { GameLog } from './GameLog';
 import { go } from './nav';
+import { seating } from './seating';
 import { Sheet, X } from './Sheet';
 import { Tile } from './Tile';
 
@@ -70,14 +71,11 @@ export function Table() {
 
   const n = g.seats.length;
   const { w, h } = size ?? { w: innerWidth, h: innerHeight };
-  const wide = w > h || n === 2;
+  const { wide, first, second, firstTurn, secondTurn } = seating(n, w, h);
   const across = Math.ceil(n / 2);
   const tw = wide ? w / across : h / across; // a tile's width as its player sees it
   const th = ((wide ? h : w) - 18) / 2;
   const small = tw < 310 || th < 300;
-  const half = Math.floor(n / 2);
-  const first = Array.from({ length: half }, (_, i) => i);
-  const second = Array.from({ length: n - half }, (_, i) => n - 1 - i);
 
   const side = (ids: number[], turn: number) => (
     <section className="side">{ids.map((i, k) => (
@@ -91,9 +89,9 @@ export function Table() {
 
   return (
     <main id="table" ref={ref} className={wide ? 'wide' : ''}>
-      {side(first, wide ? 180 : 90)}
+      {side(first, firstTurn)}
       <div className="seam"><button id="hub" onClick={() => setMenu(true)} aria-label={`Round ${st.winners ? g.rounds.length : E.roundNumber(g)}. Open the game menu`}><span className="turn">Round<span className="num">{st.winners ? g.rounds.length : E.roundNumber(g)}</span></span></button></div>
-      {side(second, wide ? 0 : -90)}
+      {side(second, secondTurn)}
       {menu && (
         <div id="menu" onClick={(e) => { if (e.target === e.currentTarget) setMenu(false); }}>
           <div className="grid">

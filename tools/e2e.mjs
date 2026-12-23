@@ -81,8 +81,6 @@ await A.btn('Back').tap();
 await A.btn('New game').tap();
 eq('cannot start alone', await p.locator('.start').isDisabled(), true);
 for (const n of ['Nora', 'Theo', 'Mabel', 'Gus']) await p.locator('.ptile', { hasText: n }).tap();
-await p.locator('.seats button', { hasText: 'Mabel' }).tap(); await p.locator('.seats button', { hasText: 'Gus' }).tap();
-eq('seats swapped', await p.locator('.seats button').allInnerTexts(), ['Nora', 'Theo', 'Mabel', 'Gus']); // bottom row reads right to left round the table
 await p.locator('.chips .chip', { hasText: 'Theo' }).tap();
 for (let i = 0; i < 7; i++) await A.btn('Phases to play: less').tap();
 eq('official phases', await p.locator('.phase-list b').allInnerTexts(), ['2 sets of 3', 'Set of 3 + run of 4', 'Set of 4 + run of 4']);
@@ -94,8 +92,19 @@ await A.btn('★ Save these rules').tap(); await p.fill('#rules-name', 'Family')
 eq('rules saved as a preset', await p.locator('.chip.saved button').first().innerText(), '★ Family');
 await A.shot('05-rules');
 await p.locator('.start').tap();
+// the seat check: the same places and directions as in the game that follows
+const places = (q, name) => q.locator('[data-seat]').evaluateAll((x, name) => x.map((e) => { const r = e.getBoundingClientRect(); return [e.querySelector(name).textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), e.querySelector('.tile').style.getPropertyValue('--r')]; }), name);
+await p.waitForSelector('#ready'); await A.shot('05b-seats');
+await A.seat(2).tap();
+eq('tells everyone what to do', await p.locator('.place span').allInnerTexts(), ['Swap with Mabel', 'Swap with Mabel', 'Swap with Mabel', 'Now tap the other player']);
+await A.seat(3).tap();
+eq('seats swapped', await p.locator('.place b').allInnerTexts(), ['Nora', 'Theo', 'Mabel', 'Gus']);
+const planned = await places(p, '.place b');
+await A.btn('Back').tap(); await p.waitForSelector('.start'); eq('back keeps the players', await p.locator('.ptile[aria-pressed=true]').count(), 4);
+await p.locator('.start').tap(); await A.btn('Start').tap();
 await p.waitForSelector('#hub');
 await A.shot('06-table');
+eq('the game sits people where the seat check did', await places(p, '.who b'), planned);
 eq('start', [await A.round(), await A.totals(), await A.phases()], [1, [0, 0, 0, 0], [1, 1, 1, 1]]);
 eq('dealer', await p.locator('[data-seat]', { has: p.locator('.tag.dealer') }).locator('.who b').innerText(), 'Theo');
 
@@ -276,7 +285,8 @@ await B.p.waitForSelector('.ptile img'); passed++;
 await B.shot('03-players'); await B.btn('Back').tap(); await B.btn('New game').tap(); await B.p.waitForSelector('.chip.saved');
 eq('presets synced', await B.p.locator('.chip.saved button:first-child').allInnerTexts(), ['★ Spicy', '★ Family']);
 for (const n of ['Nora', 'Theo', 'Mabel', 'Gus']) await B.p.locator('.ptile', { hasText: n }).tap();
-await B.shot('04-new'); await B.p.locator('.start').tap(); await B.p.waitForSelector('#hub'); await B.shot('05-table');
+await B.shot('04-new'); await B.p.locator('.start').tap(); await B.p.waitForSelector('#ready'); await B.shot('04b-seats');
+const phonePlan = await places(B.p, '.place b'); await B.btn('Start').tap(); await B.p.waitForSelector('#hub'); eq('the same on an upright phone', await places(B.p, '.who b'), phonePlan); await B.shot('05-table');
 eq('round card centered on an upright phone', await seam(B.p), [[true, true], [true, true]]);
 await B.act(1, 'Go out'); await B.score(0, [1]); await B.shot('06-scoring');
 await B.btn('Tap to score your hand', B.seat(2)).tap(); await B.p.waitForTimeout(100); await B.shot('07-hand');

@@ -20,7 +20,7 @@ function App() {
   const { needRefresh: [ready], updateServiceWorker } = useRegisterSW();
   const [update] = useState(() => () => void updateServiceWorker(true));
   if (route === 'game') return <Table />;
-  if (route === 'new') return <NewGame />;
+  if (route === 'new' || route === 'new/seats') return <NewGame placing={route === 'new/seats'} />;
   if (route === 'players') return <Players />;
   if (route === 'history') return <History />;
   if (route.startsWith('history/')) return <PastGame key={route} id={route.slice(8)} />;

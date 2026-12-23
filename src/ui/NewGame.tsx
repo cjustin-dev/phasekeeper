@@ -8,12 +8,13 @@ import { go } from './nav';
 import { Page } from './Page';
 import { PhasePicker, officialSetup, type PhaseSetup } from './PhasePicker';
 import { ProfileSheet, newId, profiles } from './Players';
+import { SeatCheck } from './SeatCheck';
 import { RulesPicker, officialRules, type RulesSetup } from './RulesPicker';
 
 type Setup = { seats: string[]; dealer: string | null; phases: PhaseSetup; rules: RulesSetup };
 
 /** Opens with everything from last time filled in, so a rematch is one tap. */
-export function NewGame() {
+export function NewGame({ placing }: { placing: boolean }) {
   useStore();
   const [s, setS] = useState<Setup>(() => {
     const last = getLocal<Setup | null>('setup', null);
@@ -22,15 +23,9 @@ export function NewGame() {
       : { seats: [], dealer: null, phases: officialSetup(), rules: officialRules() };
   });
   const [adding, setAdding] = useState(false);
-  const [moving, setMoving] = useState<string | null>(null);
   const seats = s.seats.filter((id) => get('profile', id));
   const dealer = s.dealer && seats.includes(s.dealer) ? s.dealer : seats[0];
-  const toggle = (id: string) => { setMoving(null); setS({ ...s, seats: seats.includes(id) ? seats.filter((x) => x !== id) : seats.length < 6 ? [...seats, id] : seats }); };
-  const seatTap = (id: string) => {
-    if (moving === null) return setMoving(id);
-    if (moving !== id) setS({ ...s, seats: seats.map((x) => (x === id ? moving : x === moving ? id : x)) });
-    setMoving(null);
-  };
+  const toggle = (id: string) => { setS({ ...s, seats: seats.includes(id) ? seats.filter((x) => x !== id) : seats.length < 6 ? [...seats, id] : seats }); };
   const live = liveGame();
   const start = () => {
     const setup = { ...s, seats, dealer };
@@ -41,13 +36,14 @@ export function NewGame() {
     }));
     go('game');
   };
-  const half = Math.floor(seats.length / 2);
-  // Same places as on the table: the first half along the top, the rest along the bottom, going round.
-  const rows = [seats.slice(0, half), seats.slice(half).reverse()];
+  if (placing && seats.length > 1) return (
+    <SeatCheck seats={seats.map((id) => ({ id, data: get('profile', id)! }))} onStart={start} onBack={() => go('new')}
+      onSwap={(a, b) => setS({ ...s, dealer, seats: seats.map((x) => (x === a ? b : x === b ? a : x)) })} />
+  );
   return (
     <Page title="New game" foot={<>
       {live && !isOver(live) && <span className="hint">The game you have going is kept in History.</span>}
-      <button className="main start" disabled={seats.length < 2} onClick={start}>{seats.length < 2 ? 'Pick at least 2 players' : 'Start game'}</button></>}>
+      <button className="main start" disabled={seats.length < 2} onClick={() => go('new/seats')}>{seats.length < 2 ? 'Pick at least 2 players' : 'Next: check the seats'}</button></>}>
       <section>
         <h2>Who is playing?</h2>
         <div className="tiles small">
@@ -60,13 +56,7 @@ export function NewGame() {
       </section>
       {seats.length > 1 && (
         <section>
-          <h2>Who sits where?</h2>
-          <p className="hint">{moving ? 'Now tap who to swap with.' : 'Tap two players to swap their seats.'}</p>
-          <div className="seats">{rows.map((row, r) => <div key={r}>{row.map((id) => {
-            const p = get('profile', id)!;
-            return <button key={id} style={paint(p.color)} aria-pressed={moving === id} onClick={() => seatTap(id)}>{p.name}</button>;
-          })}</div>)}</div>
-          <h3>First dealer</h3>
+          <h2>First dealer</h2>
           <div className="chips">{seats.map((id) => { const p = get('profile', id)!; return <button key={id} className="chip" style={paint(p.color)} aria-pressed={dealer === id} onClick={() => setS({ ...s, dealer: id })}>{p.name}</button>; })}</div>
         </section>
       )}

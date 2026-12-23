@@ -14,16 +14,21 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #table:not(.wide) .side{flex-direction:column}
 .cell{flex:1;container-type:size;position:relative;min-height:0}
 .cell.open{position:absolute;inset:0;z-index:5;background:var(--ground)}
-.tile{position:absolute;left:50%;top:50%;width:100cqw;height:100cqh;transform:translate(-50%,-50%) rotate(var(--r));container-type:size;border-radius:22px;background:var(--c);color:var(--t);overflow:hidden}
+.tile{position:absolute;left:50%;top:50%;width:100cqw;height:100cqh;transform:translate(-50%,-50%) rotate(var(--r));container-type:size;color:var(--t);overflow:hidden}
 .cell.q .tile{width:100cqh;height:100cqw}
 .cell.lead:not(.open){z-index:1}
 /* The glow stands still on purpose: pulsing it made every swipe lag in Firefox on a phone, even as an opacity-only animation. */
-.cell.lead .tile{box-shadow:0 0 0 5px #fff,0 0 26px 9px #fff8}
+.cell.lead:not(.open)::before{content:"";position:absolute;inset:0;border-radius:22px;box-shadow:0 0 0 5px #fff,0 0 26px 9px #fff8}
 /* A tile that fills the screen hides the rest, so the phone need not draw them. */
 #table:has(.cell.open) :is(.cell:not(.open),.seam){visibility:hidden}
+#table:has(.cell.open) .turn{animation-play-state:paused}
+/* The same for the actions behind a closed tile; they stay until it has slid shut. */
+.back{visibility:hidden;transition:visibility 0s .3s}
+.cell:has(.drag,.slid) .back{visibility:visible;transition:none}
 @keyframes fade{to{opacity:.35}}
 .in{position:absolute;inset:0;padding:clamp(7px,3.4cqh,16px) clamp(8px,3.4cqw,20px);display:flex;flex-direction:column;gap:clamp(4px,2.2cqh,12px)}
-.art{position:absolute;inset:0;width:100%;height:100%;opacity:.16}
+/* The art rounds its own corners. Rounded clipping on the whole tile is slow to draw while tiles move. */
+.art{position:absolute;inset:0;width:100%;height:100%;opacity:.16;border-radius:22px}
 .top{display:flex;align-items:flex-start;gap:8px;font-weight:900;font-size:clamp(16px,7cqh,24px);line-height:1.1;padding-inline:26px}
 .top>.av{height:auto;aspect-ratio:1;width:clamp(28px,12cqh,50px);flex:none;border-radius:50%;background:#fff}
 /* .mid: the center button sits on the middle of this tile's top edge, so the name must end before it */
@@ -58,7 +63,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 .pick em{background:#fff;color:var(--ink);font:400 clamp(20px,9cqh,34px)/1.1 "Lilita One",Impact,sans-serif}
 .grip{position:absolute;right:0;top:38%;margin-top:-34px;width:44px;height:68px;display:grid;place-items:center;opacity:.75}
 .grip svg{width:18px}
-.faceplate{position:absolute;inset:0;border-radius:22px;background:var(--c);overflow:hidden;touch-action:none;will-change:transform;transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.faceplate{position:absolute;inset:0;border-radius:22px;background:var(--c);touch-action:none;will-change:transform;transition:transform .3s cubic-bezier(.22,1,.36,1)}
 .faceplate.drag{transition:none}
 .faceplate.slid{transform:translateX(calc(-100% + 34px))}
 .faceplate.slid .in{visibility:hidden;transition:visibility 0s .3s}
@@ -118,6 +123,16 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 @keyframes turn{to{transform:rotate(360deg)}}
 #hub .num{display:block;font-size:28px}
 @media(max-width:500px),(max-height:500px){#hub{--w:40px;--h:48px;width:62px;height:62px;margin:-31px}#hub .turn{font-size:0;border-width:2px;border-radius:10px}#hub .num{font-size:25px}.two{gap:76px}.two.full{gap:8px}}
+/* the seat check before a game */
+.place{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2cqh;padding:0 10px 7cqh;color:var(--t)}
+.place>:not(.art){position:relative}
+.place .av{width:min(30cqh,30cqw);height:min(30cqh,30cqw);border-radius:50%}
+.place b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 min(20cqh,15cqw)/1.15 "Lilita One",Impact,sans-serif}
+.place span{font-size:clamp(12px,6cqh,18px);line-height:1.15}
+.place[aria-pressed=true]{box-shadow:inset 0 0 0 7px #fff}
+#ready{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:6px;padding:8px;border-radius:24px;background:var(--ground)}
+#ready .go{width:84px;height:60px;border-radius:18px;background:var(--yellow);color:var(--ink);font:400 26px/1 "Lilita One",Impact,sans-serif}
+#ready .no{width:84px;min-height:40px;border-radius:14px;background:#2a2636;font-size:15px}
 #menu{position:absolute;inset:0;z-index:9;background:#08070ce6;display:grid;place-content:center;justify-items:center;gap:22px;padding:16px}
 #menu .grid{display:grid;grid-template-columns:repeat(3,minmax(0,150px));gap:14px}
 #menu .grid button{min-height:112px;border-radius:18px;background:#2a2636;font-size:16px;display:grid;place-content:center;justify-items:center;gap:10px;padding:8px}
@@ -127,6 +142,8 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #menu .x svg{width:26px}
 #menu p{font-size:14px;min-height:20px;text-align:center}
 @container (max-height:235px){
+.place{justify-content:center;padding-bottom:0}
+.place .av{display:none}
 .in{padding:6px 8px;gap:4px}
 .top{font-size:15px;gap:5px;padding-inline:14px}
 .top>.av{width:26px}

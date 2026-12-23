@@ -100,7 +100,7 @@ eq('start', [await A.round(), await A.totals(), await A.phases()], [1, [0, 0, 0,
 eq('dealer', await p.locator('[data-seat]', { has: p.locator('.tag.dealer') }).locator('.who b').innerText(), 'Theo');
 
 // the round card sits on the seam between the sides, also when a status bar pushes the table down, and turns once a minute
-const seam = () => p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const [a, b] = [...document.querySelectorAll('.side')].map((e) => e.getBoundingClientRect()); const h = r('#hub'), c = r('#hub .turn'); return [h, c].map((x) => [Math.abs(x.left + x.width / 2 - (a.left + a.right) / 2) < 0.6, Math.abs(x.top + x.height / 2 - (a.bottom + b.top) / 2) < 0.6]); });
+const seam = (q = p) => q.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const [a, b] = [...document.querySelectorAll('.side')].map((e) => e.getBoundingClientRect()); const h = r('#hub'), c = r('#hub .turn'); const stacked = b.top >= a.bottom; const mid = stacked ? [(a.left + a.right) / 2, (a.bottom + b.top) / 2] : [(a.right + b.left) / 2, (a.top + a.bottom) / 2]; return [h, c].map((x) => [Math.abs(x.left + x.width / 2 - mid[0]) < 0.6, Math.abs(x.top + x.height / 2 - mid[1]) < 0.6]); });
 eq('round card centered', await seam(), [[true, true], [true, true]]);
 await p.addStyleTag({ content: '#table{padding-top:40px!important}' });
 eq('round card centered under a status bar', await seam(), [[true, true], [true, true]]);
@@ -110,10 +110,10 @@ const a0 = await angle(); await p.waitForTimeout(2000); const turned = (await an
 eq('about 6 degrees a second', turned > 10 && turned < 16, true);
 
 // a short quick flick is enough; the same distance done slowly is not
-for (const [name, wait, want] of [['flick', 8, 1], ['slow nudge', 120, 0]]) {
+for (const [name, wait, want, far] of [['flick', 8, 1, 45], ['slow nudge', 120, 0, 45], ['tap that slips', 0, 0, 18]]) {
   const f = await p.locator('[data-face="3"]').boundingBox(); const fx = f.x + f.width / 2, fy = f.y + f.height / 2;
   await A.touch('touchStart', [{ x: fx, y: fy }]);
-  for (let k = 9; k <= 45; k += 9) { await A.touch('touchMove', [{ x: fx - k, y: fy }]); await p.waitForTimeout(wait); }
+  for (let k = 9; k <= far; k += 9) { await A.touch('touchMove', [{ x: fx - k, y: fy }]); await p.waitForTimeout(wait); }
   await A.touch('touchEnd', []); await p.waitForTimeout(400);
   eq(name, await p.locator('.faceplate.slid').count(), want);
   if (want) { await A.swipe(3, 1); await p.waitForTimeout(100); }
@@ -276,6 +276,7 @@ await B.shot('03-players'); await B.btn('Back').tap(); await B.btn('New game').t
 eq('presets synced', await B.p.locator('.chip.saved button:first-child').allInnerTexts(), ['★ Spicy', '★ Family']);
 for (const n of ['Nora', 'Theo', 'Mabel', 'Gus']) await B.p.locator('.ptile', { hasText: n }).tap();
 await B.shot('04-new'); await B.p.locator('.start').tap(); await B.p.waitForSelector('#hub'); await B.shot('05-table');
+eq('round card centered on an upright phone', await seam(B.p), [[true, true], [true, true]]);
 await B.act(1, 'Go out'); await B.score(0, [1]); await B.shot('06-scoring');
 await B.btn('Tap to score your hand', B.seat(2)).tap(); await B.p.waitForTimeout(100); await B.shot('07-hand');
 await B.btn('Back', B.seat(2)).tap();

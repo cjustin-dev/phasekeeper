@@ -9,7 +9,7 @@ const HAND: Card[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 'S', 'W'];
 const cardName = (c: Card) => (c === 'S' ? 'Skip' : c === 'W' ? 'Wild' : String(c));
 const LIP = 34; // how much of the face stays in view when it is slid aside
 const GRAB = 8; // px a finger moves before it counts as a swipe
-const FLICK = 0.35; // px per ms: a fast swipe counts however short it is
+const FLICK = 0.25; // px per ms: a fast swipe counts from 20 px, a slow one from 50
 
 type Props = {
   g: Game; st: E.Standing; i: number; turn: number; quarter: boolean; mid: boolean;
@@ -101,7 +101,7 @@ function Face({ i, turn, slid, onSlide, canSlide, children }: Props & { canSlide
       // A flick goes the way the finger was going; a slow drag by how far it got.
       const recent = d.at.filter(([t]) => e.timeStamp - t < 80);
       const speed = recent.length > 1 ? (d.by - recent[0][1]) / Math.max(1, e.timeStamp - recent[0][0]) : 0;
-      if (Math.abs(speed) > FLICK) onSlide(speed < 0);
+      if (Math.abs(speed) > FLICK && Math.abs(d.by) > 20) onSlide(speed < 0);
       else if (Math.abs(d.by) > 50) onSlide(d.by < 0);
     } else if (slid) { swallow.current = true; onSlide(false); }
   };

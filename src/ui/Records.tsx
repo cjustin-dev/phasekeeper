@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { liveId, resumeGame } from '../data/live';
 import { get, list, put, remove, setLocal, useStore } from '../data/store';
+import { freshen } from '../data/sync';
 import { compute, roundNumber, stampFinish } from '../rules/engine';
 import { allTime } from '../rules/stats';
 import type { Game } from '../rules/types';
@@ -35,13 +36,14 @@ export function History() {
 export function PastGame({ id }: { id: string }) {
   useStore();
   const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
   const g = get('game', id);
   if (!g) return <Page title="Game" back="history"><p className="empty">This game is not on this device.</p></Page>;
   const st = compute(g);
   return (
     <Page title={st.winners ? `${names(g, st.winners)} won` : 'Still going'} back="history">
       <p className="hint">{day(g.startedAt)}{g.finishedAt ? `, ${Math.max(1, Math.round((g.finishedAt - g.startedAt) / 60000))} minutes` : ''}</p>
-      {!st.winners && <button className="main" onClick={() => { resumeGame(id); go('game'); }}>Continue this game here</button>}
+      {!st.winners && <button className="main" disabled={busy} onClick={async () => { setBusy(true); await freshen(); resumeGame(id); go('game'); }}>{busy ? 'Getting the latest' : 'Continue this game here'}</button>}
       <GameLog g={g} onChange={(f) => { put('game', id, stampFinish(f(g), Date.now())); if (liveId() === id) setLocal('past', []); }} />
       <button className="sub danger" onClick={() => { if (!sure) return setSure(true); if (liveId() === id) setLocal('live', null); remove('game', id); go('history'); }}>{sure ? 'Tap again to delete this game for good' : 'Delete this game'}</button>
     </Page>

@@ -5,7 +5,7 @@ import { TotalsChart } from './Chart';
 import { paint } from './look';
 import { EditRoundSheet, RulesList } from './Panels';
 
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const count = (n: number, one: string) => `${n} ${one}${Math.abs(n) === 1 ? '' : 's'}`;
 
 /** One match, round by round: points, phases, skips and hand-made changes. */
 export function GameLog({ g, onChange }: { g: Game; onChange: (f: (g: Game) => Game) => void }) {

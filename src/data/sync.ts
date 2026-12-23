@@ -27,22 +27,32 @@ export function nextPush(all: Doc[]): { sent: Doc[]; changes: object[] } {
   return { sent, changes };
 }
 
+/** One request. False when the server will not talk to this device. */
+async function exchange(sent: Doc[], changes: object[]): Promise<{ more: boolean } | false> {
+  const res = await fetch('/api/sync', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ since: getLocal('since', 0), changes }),
+  });
+  if (res.status === 401) { setLocal('unlocked', false); report('locked'); return false; }
+  if (res.status === 503) { report('setup'); return false; }
+  if (!res.ok) throw new Error(`Sync failed: ${res.status}`);
+  const body = (await res.json()) as { seq: number; more: boolean; docs: Omit<Doc, 'key' | 'dirty' | 'base'>[] };
+  markClean(sent);
+  // Another device carried on with this game: its rounds are newer than our undo steps, so those must go.
+  if (takeRemote(body.docs).includes('game:' + getLocal<string | null>('live', null))) setLocal('past', []);
+  setLocal('since', body.seq);
+  return body;
+}
+
 async function once(): Promise<void> {
+  // Look before sending: a game that moved on elsewhere must be compared with ours, not overwritten.
+  for (let r; ; ) { r = await exchange([], []); if (!r) return; if (!r.more) break; }
   for (;;) {
     const { sent, changes } = nextPush(dirtyDocs());
-    const res = await fetch('/api/sync', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ since: getLocal('since', 0), changes }),
-    });
-    if (res.status === 401) { setLocal('unlocked', false); return report('locked'); }
-    if (res.status === 503) return report('setup');
-    if (!res.ok) throw new Error(`Sync failed: ${res.status}`);
-    const body = (await res.json()) as { seq: number; more: boolean; docs: Omit<Doc, 'key' | 'dirty'>[] };
-    markClean(sent);
-    // Another device carried on with this game: its rounds are newer than our undo steps, so those must go.
-    if (takeRemote(body.docs).includes('game:' + getLocal<string | null>('live', null))) setLocal('past', []);
-    setLocal('since', body.seq);
-    if (!body.more && !dirtyDocs().length) return report('ok');
+    if (!sent.length) return report('ok');
+    let r = await exchange(sent, changes);
+    while (r && r.more) r = await exchange([], []);
+    if (!r) return;
   }
 }
 
@@ -56,6 +66,9 @@ export function syncNow(): Promise<void> {
     .finally(() => { running = null; if (again) { again = false; void syncNow(); } });
   return running;
 }
+
+/** Gets the latest before a game is continued here, but does not wait long: the table may have no connection. */
+export const freshen = () => Promise.race([syncNow(), new Promise<void>((ok) => setTimeout(ok, 4000))]);
 
 export type UnlockResult = { ok: true } | { ok: false; message: string };
 export async function unlock(passcode: string): Promise<UnlockResult> {

@@ -207,7 +207,7 @@ function Hand({ g, i, full, onBack, strip }: { g: Game; i: number; full: boolean
         )}
       </div>
       <div className="foot">
-        <button disabled={!E.canConfirm(entry)} onClick={() => change(entry.typed !== null ? { typed: null } : { cards: entry.cards.slice(0, -1) })}>Take back</button>
+        <button disabled={!E.canConfirm(entry)} onClick={() => change(entry.typed !== null ? { typed: entry.typed > 9 ? Math.floor(entry.typed / 10) : null } : { cards: entry.cards.slice(0, -1) })}>Take back</button>
         <span className="sum num">{points}</span>
         <button className="done" disabled={!E.canConfirm(entry)} onClick={() => { act((x) => E.confirmHand(x, i)); onBack(); }}>Done</button>
       </div>

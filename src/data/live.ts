@@ -35,7 +35,10 @@ export function undo() {
   const last = steps[steps.length - 1];
   if (!last) return;
   setLocal('past', steps.slice(0, -1));
-  put('game', last.id, last);
+  // Card taps are not steps of their own, so hands the others are still counting stay as they are now.
+  const now = liveGame();
+  const counting = now?.mode === 'score' && last.mode === 'score' && now.rounds.length === last.rounds.length;
+  put('game', last.id, counting ? { ...last, current: last.current.map((c, i) => (c.done || now.current[i].done ? c : now.current[i])) } : last);
 }
 
 /** "Not me": back to the moment before the round was ended. */

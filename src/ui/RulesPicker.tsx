@@ -12,6 +12,7 @@ export function RulesPicker({ value, onChange }: { value: RulesSetup; onChange: 
   const [open, setOpen] = useState(false);
   const [saveAs, setSaveAs] = useState<string | null>(null);
   const saved = list('rules').sort((a, b) => a.data.name.localeCompare(b.data.name));
+  const reserved = /^(official|house)$/i.test(saveAs?.trim() ?? '');
   const set = (c: Partial<Rules>) => {
     const rules = { ...value.rules, ...c };
     const known = [{ name: 'Official', rules: OFFICIAL }, ...saved.map((s) => s.data)].find((s) => JSON.stringify(withDefaults(s.rules)) === JSON.stringify(rules));
@@ -44,8 +45,8 @@ export function RulesPicker({ value, onChange }: { value: RulesSetup; onChange: 
           <textarea id="rules-notes" rows={3} maxLength={1000} placeholder="Wilds can be played as Skips" value={value.rules.notes} onChange={(e) => set({ notes: e.target.value })} />
           {value.name === 'House' && (saveAs === null
             ? <button className="sub" onClick={() => setSaveAs('')}>★ Save these rules</button>
-            : <form className="save-as" onSubmit={(e) => { e.preventDefault(); const name = saveAs.trim(); if (!name || name === 'Official' || name === 'House') return; put('rules', saved.find((s) => s.data.name === name)?.id ?? newId(), { name, rules: value.rules }); onChange({ ...value, name }); setSaveAs(null); }}>
-                <input id="rules-name" autoFocus aria-label="Name for these rules" placeholder="Name these rules" maxLength={30} value={saveAs} onChange={(e) => setSaveAs(e.target.value)} /><button className="main" disabled={!saveAs.trim()}>Save</button></form>)}
+            : <form className="save-as" onSubmit={(e) => { e.preventDefault(); const name = saveAs.trim(); const old = saved.find((s) => s.data.name === name); if (!name || reserved || (old && !confirm(`Replace the saved rules "${name}"?`))) return; put('rules', old?.id ?? newId(), { name, rules: value.rules }); onChange({ ...value, name }); setSaveAs(null); }}>
+                <input id="rules-name" autoFocus aria-label="Name for these rules" placeholder="Name these rules" maxLength={30} value={saveAs} onChange={(e) => setSaveAs(e.target.value)} /><button className="main" disabled={!saveAs.trim() || reserved}>Save</button>{reserved && <span className="warn">That name is taken</span>}</form>)}
         </div>
       )}
     </>

@@ -45,13 +45,12 @@ export function Table() {
   const g = liveGame();
   const ref = useRef<HTMLElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const [slid, setSlid] = useState<number | null>(null);
+  const [slid, setSlid] = useState<number[]>([]); // several players can have their actions open at once
   const [open, setOpen] = useState<number | null>(null);
   const [skipFrom, setSkipFrom] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [fix, setFix] = useState<{ i: number; turn: number } | null>(null);
-  const [cheered, setCheered] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (!ref.current) return;
     const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width + 12, h: e.contentRect.height + 12 }));
@@ -62,10 +61,11 @@ export function Table() {
   const mode = g?.mode;
   const rounds = g?.rounds.length;
   // A new round, or its end, starts with every tile closed.
-  useEffect(() => { setSlid(null); setSkipFrom(null); setOpen(null); }, [mode, rounds, g?.id]);
+  useEffect(() => { setSlid([]); setSkipFrom(null); setOpen(null); }, [mode, rounds, g?.id]);
   useEffect(() => { if (!g) go(''); }, [!g]);
   const over = st?.winners ? `${g!.id}:${st.winners.join()}:${rounds}` : null;
-  const [wasOver] = useState(over); // opening a finished game does not cheer again
+  const [cheered, setCheered] = useState(over); // opening a finished game does not cheer again
+  useEffect(() => { if (!over) setCheered(null); }, [over]);
   if (!g || !st) return null;
 
   const n = g.seats.length;
@@ -82,9 +82,9 @@ export function Table() {
   const side = (ids: number[], turn: number) => (
     <section className="side">{ids.map((i, k) => (
       <Tile key={i} g={g} st={st} i={i} turn={turn} quarter={!wide} mid={k === (ids.length - 1) / 2} small={small} tiny={tw < 230}
-        slid={slid === i} onSlide={(o) => setSlid(o ? i : slid === i ? null : slid)}
+        slid={slid.includes(i)} onSlide={(o) => setSlid((x) => (o ? [...x.filter((k) => k !== i), i] : x.filter((k) => k !== i)))}
         open={open === i} onOpen={(o) => setOpen(o ? i : open === i ? null : open)}
-        skipFrom={skipFrom} onSkipFrom={setSkipFrom} onFix={() => setFix({ i, turn })} />
+        skipFrom={skipFrom} onSkipFrom={(k) => { setSkipFrom(k); setSlid([]); /* every whole square is a target */ }} onFix={() => setFix({ i, turn })} />
     ))}</section>
   );
   const item = (label: string, pic: ReactNode, run: () => void, disabled = false) => <button disabled={disabled} onClick={() => { setMenu(false); run(); }}>{pic}{label}</button>;
@@ -92,12 +92,12 @@ export function Table() {
   return (
     <main id="table" ref={ref} className={wide ? 'wide' : ''}>
       {side(first, wide ? 180 : 90)}
-      <button id="hub" onClick={() => setMenu(true)} aria-label={`Round ${E.roundNumber(g)}. Open the game menu`}>Round<span className="num">{st.winners ? g.rounds.length : E.roundNumber(g)}</span></button>
+      <button id="hub" onClick={() => setMenu(true)} aria-label={`Round ${st.winners ? g.rounds.length : E.roundNumber(g)}. Open the game menu`}>Round<span className="num">{st.winners ? g.rounds.length : E.roundNumber(g)}</span></button>
       {side(second, wide ? 0 : -90)}
       {menu && (
         <div id="menu" onClick={(e) => { if (e.target === e.currentTarget) setMenu(false); }}>
           <div className="grid">
-            {item('Undo', ICONS.undo, () => { if (skipFrom !== null) setSkipFrom(null); else undo(); setSlid(null); setOpen(null); }, skipFrom === null && !past().length)}
+            {item('Undo', ICONS.undo, () => { if (skipFrom !== null) setSkipFrom(null); else undo(); setSlid([]); setOpen(null); }, skipFrom === null && !past().length)}
             {item('Rounds', ICONS.rounds, () => setPanel('rounds'))}
             {item('Phases', ICONS.phases, () => setPanel('phases'))}
             {item('House rules', ICONS.rules, () => setPanel('rules'))}
@@ -114,7 +114,7 @@ export function Table() {
       {panel === 'rules' && <RulesSheet g={g} onClose={() => setPanel(null)} />}
       {panel === 'finish' && <FinishSheet g={g} onClose={() => setPanel(null)} />}
       {fix && <FixSheet g={g} i={fix.i} turn={fix.turn} onClose={() => setFix(null)} />}
-      {over && over !== cheered && over !== wasOver && panel === null && (
+      {over && over !== cheered && panel === null && (
         <Sheet title={st.winners!.map((i) => g.seats[i].name).join(' and ') + (st.winners!.length > 1 ? ' win!' : ' wins!')} onClose={() => setCheered(over)}>
           <Confetti />
           <ol className="podium">{g.seats.map((s, i) => ({ s, i })).sort((a, b) => +st.winners!.includes(b.i) - +st.winners!.includes(a.i) || st.phases[b.i] - st.phases[a.i] || st.totals[a.i] - st.totals[b.i]).map(({ s, i }) => (

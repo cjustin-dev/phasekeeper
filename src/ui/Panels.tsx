@@ -67,7 +67,7 @@ export function EditRoundSheet({ g, r, onSave, onClose }: { g: Game; r: number; 
     setRows(rows.map((x, j) => (j === i && x ? { entry: f(x.entry), points: points ?? x.points } : x)));
   const setOut = (i: number) => {
     const was = rows[i]!.entry.out;
-    setRows(rows.map((x, j) => x && { ...x, entry: { ...x.entry, out: j === i && !was, phased: j === i && !was ? true : x.entry.phased } }));
+    setRows(rows.map((x, j) => x && { ...x, entry: { ...x.entry, out: j === i && !was } }));
   };
   const valid = (x: (typeof rows)[number]) => !x || x.entry.out || (/^\d{1,3}$/.test(x.points.trim()));
   const save = () => {
@@ -85,7 +85,7 @@ export function EditRoundSheet({ g, r, onSave, onClose }: { g: Game; r: number; 
         <div key={i} className="edit-row" style={paint(g.seats[i].color)}>
           <span className="who-row"><SeatAvatar seat={g.seats[i]} /><b>{g.seats[i].name}</b></span>
           <button aria-pressed={x.entry.out} onClick={() => setOut(i)}>Went out</button>
-          <button aria-pressed={x.entry.phased} disabled={x.entry.out} onClick={() => change(i, (e) => ({ ...e, phased: !e.phased }))}>Phased</button>
+          <button aria-pressed={x.entry.out || x.entry.phased} disabled={x.entry.out} onClick={() => change(i, (e) => ({ ...e, phased: !e.phased }))}>Phased</button>
           <input id={`edit-${i}`} aria-label={`${g.seats[i].name}'s points`} inputMode="numeric" disabled={x.entry.out} value={x.entry.out ? String(g.rules.goOut) : x.points} onChange={(e) => change(i, (y) => y, e.target.value)} />
         </div>
       ))}</div>
@@ -101,6 +101,7 @@ export function FinishSheet({ g, onClose }: { g: Game; onClose: () => void }) {
   return (
     <Sheet title="Finish the game now" onClose={onClose}>
       <p>Who won? Pick more than one for a shared win.</p>
+      {g.mode === 'score' && <p className="warn">The round you are scoring now will not count.</p>}
       <div className="chips">{g.seats.map((s, i) => (
         <button key={i} className="chip" style={paint(s.color)} aria-pressed={who.includes(i)} onClick={() => setWho(who.includes(i) ? who.filter((x) => x !== i) : [...who, i])}><SeatAvatar seat={s} />{s.name}</button>
       ))}</div>

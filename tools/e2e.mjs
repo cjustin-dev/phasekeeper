@@ -25,7 +25,7 @@ async function device(name, width, height) {
     seat: (i) => p.locator(`[data-seat="${i}"]`),
     /** Swipes a tile sideways as its own player sees it: dir -1 opens the actions, 1 closes them. */
     async swipe(i, dir = -1, sel = `[data-face="${i}"]`) {
-      const q = await p.locator(sel).evaluate((f) => { const r = f.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, a: (parseFloat(f.closest('.tile').style.getPropertyValue('--r')) * Math.PI) / 180 }; });
+      const q = await p.locator(sel).evaluate((f) => { const r = f.getBoundingClientRect(); const a = (parseFloat(f.closest('.tile').style.getPropertyValue('--r')) * Math.PI) / 180; const lip = f.classList.contains('slid') ? f.offsetWidth / 2 - 17 + 45 : 0; /* an open face only shows its edge */ return { x: r.x + r.width / 2 + lip * Math.cos(a), y: r.y + r.height / 2 + lip * Math.sin(a), a }; });
       const at = (k) => [{ x: q.x + dir * k * Math.cos(q.a), y: q.y + dir * k * Math.sin(q.a) }];
       await touch('touchStart', at(-45));
       for (let k = -35; k <= 55; k += 10) { await touch('touchMove', at(k)); await p.waitForTimeout(12); }
@@ -104,10 +104,18 @@ await A.act(1, 'Phase');
 eq('phase noted', await A.seat(1).locator('.ban.note').innerText(), '✓ Phase down');
 eq('nothing scored', [await A.round(), await A.phases()], [1, [1, 1, 1, 1]]);
 
+// two players can have their actions open at the same time
+await A.swipe(0); await A.swipe(3);
+eq('two tiles open at once', await p.locator('.faceplate.slid').evaluateAll((x) => x.map((e) => e.dataset.face).sort()), ['0', '3']);
+await A.swipe(0, 1);
+eq('one closed again', await p.locator('.faceplate.slid').evaluateAll((x) => x.map((e) => e.dataset.face)), ['3']);
+await A.swipe(1);
+
 // a skip: any corner of the target tile works
 await A.swipe(0); await A.shot('07-actions');
 await A.btn('Play a skip', A.seat(0)).tap(); await p.waitForTimeout(260);
 await A.shot('08-pick-skip');
+eq('choosing a skip closes every tile', await p.locator('.faceplate.slid').count(), 0);
 const box = await A.seat(1).boundingBox();
 await p.touchscreen.tap(box.x + 25, box.y + 25);
 await A.shot('09-skipped');
@@ -128,10 +136,13 @@ eq('phase stays visible while scoring', await A.phases(), [1, 1, 1, 1]);
 await A.score(0, [1, 9, 10]);
 await A.score(1, ['S', 'W']);
 eq('waits for the last player', await A.round(), 1);
+await p.waitForFunction(() => document.querySelectorAll('.fan').length === 1); // the last tap has landed
 await p.reload(); await p.waitForSelector('#hub');
 eq('refresh keeps half-scored round', [await A.round(), await p.locator('.fan').count()], [1, 1]);
 await A.btn('Type it', A.seat(3)).tap();
-for (const d of ['3', '5']) await A.btn(d, A.seat(3)).tap();
+for (const d of ['3', '5', '7']) await A.btn(d, A.seat(3)).tap();
+await A.btn('Take back', A.seat(3)).tap();
+eq('take back removes one digit', await A.seat(3).locator('.sum').innerText(), '35');
 await A.btn('I phased', A.seat(3)).tap();
 await A.btn('Done', A.seat(3)).tap();
 eq('round applied', [await A.round(), await A.totals(), await A.phases()], [2, [20, 40, 0, 35], [1, 2, 2, 2]]);
@@ -155,6 +166,9 @@ eq('fixed', [await A.totals(), await A.phases()], [[10, 40, 0, 35], [2, 2, 2, 2]
 await A.menu('Rounds');
 await A.btn('Edit round 1').tap();
 await p.fill('#edit-1', '15'); await p.locator('.edit-row').nth(3).getByText('Phased').tap();
+for (let k = 0; k < 2; k++) await p.locator('.edit-row').nth(0).getByText('Went out').tap();
+eq('going out and back leaves phased alone', await p.locator('.edit-row').nth(0).getByText('Phased').getAttribute('aria-pressed'), 'false');
+await p.locator('.edit-row').nth(2).getByText('Went out').tap();
 await A.shot('12-edit-round');
 await A.btn('Save round').tap();
 await A.shot('13-rounds');
@@ -190,6 +204,10 @@ eq('winner', await p.locator('dialog h2').first().innerText(), 'Gus wins!'.repla
 eq('winner has the lowest total', await p.locator('.podium li').first().locator('.num').innerText(), '0');
 await p.waitForTimeout(900); await A.shot('15-winner');
 await A.btn('See the rounds').tap(); await A.shot('16-log'); await A.close();
+eq('round button label after the win', await p.locator('#hub').getAttribute('aria-label'), 'Round 3. Open the game menu');
+await A.menu('Undo'); await A.btn('Done', A.seat(3)).tap();
+await p.waitForSelector('.podium'); passed++; // the winner shows again after an undo
+await A.btn('See the rounds').tap(); await A.close();
 eq('no more actions after the win', await p.locator('.grip').count(), 0);
 await A.menu('Home');
 await p.waitForSelector('.sync.ok');
@@ -209,13 +227,16 @@ const one = await read();
 await A.btn('Lock phase 2').tap(); await A.btn('Reroll the unlocked ones').tap();
 const two = await read();
 eq('the locked phase stayed', [two.length, two[1]], [5, one[1]]);
+await A.btn('Random').tap(); eq('tapping Random again changes nothing', await read(), two);
 await A.btn('Reroll phase 4').tap();
 const three = await read();
 eq('only phase 4 rerolled', three.map((x, i) => x === two[i]), [true, true, true, false, true]);
 await p.locator('.open-phase').nth(0).tap(); await p.selectOption('#part-0', 'colorRun');
 for (let i = 0; i < 6; i++) { const more = p.getByRole('button', { name: 'Cards: more' }).first(); if (await more.isEnabled()) await more.tap(); }
 await A.shot('19-phase-editor'); await A.btn('Use this phase').tap();
-await A.btn('★ Save this list as a favorite').tap(); await p.fill('#phases-name', 'Spicy'); await A.btn('Save').tap();
+await A.btn('★ Save this list as a favorite').tap(); await p.fill('#phases-name', 'official');
+eq('taken name', await A.btn('Save').isDisabled(), true);
+await p.fill('#phases-name', 'Spicy'); await A.btn('Save').tap();
 const spicy = await read();
 await A.shot('20-random');
 await A.btn('Official', p.locator('.tabs').first()).tap(); eq('back to official', (await read()).length, 10);

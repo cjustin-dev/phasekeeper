@@ -7,7 +7,7 @@ import { MiniCards } from './look';
 import { newId } from './Players';
 import { Sheet, Stepper } from './Sheet';
 
-/** `count` phases are played. The list keeps the rest, so raising the count again brings them back. */
+/** `count` phases are played. The list keeps the rest until the next reroll, so raising the count again brings them back. */
 export type PhaseSetup = { source: 'official' | 'random' | 'custom'; name: string; phases: Phase[]; count: number; locks: boolean[]; use: Ingredient[]; level: Level };
 export const officialSetup = (): PhaseSetup => ({ source: 'official', name: 'Official', phases: OFFICIAL_PHASES, count: 10, locks: [], use: INGREDIENTS.map(([k]) => k), level: 'normal' });
 const MAX = 15;
@@ -17,6 +17,7 @@ export function PhasePicker({ value, onChange }: { value: PhaseSetup; onChange: 
   const [saveAs, setSaveAs] = useState<string | null>(null);
   const saved = list('phases').sort((a, b) => a.data.name.localeCompare(b.data.name));
   const shown = value.phases.slice(0, value.count);
+  const reserved = /^(official|random|custom)$/i.test(saveAs?.trim() ?? '');
   const roll = (v: PhaseSetup, only?: number) => {
     const keep = v.phases.slice(0, v.count).map((p, i) => (only === undefined ? (v.locks[i] ? p : null) : i === only ? null : p));
     // Rerolling one phase swaps it for a different one of about the same difficulty.
@@ -44,7 +45,7 @@ export function PhasePicker({ value, onChange }: { value: PhaseSetup; onChange: 
     <>
       <div className="tabs" role="group" aria-label="Which phases">
         <button aria-pressed={value.source === 'official'} onClick={() => onChange({ ...value, ...officialSetup(), use: value.use, level: value.level })}>Official</button>
-        <button aria-pressed={random} onClick={() => roll({ ...value, locks: [] })}>Random</button>
+        <button aria-pressed={random} onClick={() => { if (!random) roll({ ...value, locks: [] }); }}>Random</button>
         {value.source === 'custom' && <button aria-pressed>{value.name}</button>}
       </div>
       {saved.length > 0 && <div className="chips" role="group" aria-label="Saved lists">{saved.map(({ id, data }) => (
@@ -88,8 +89,8 @@ export function PhasePicker({ value, onChange }: { value: PhaseSetup; onChange: 
       })}</ol>
       {value.source !== 'official' && (saveAs === null
         ? <button className="sub" onClick={() => setSaveAs('')}>★ Save this list as a favorite</button>
-        : <form className="save-as" onSubmit={(e) => { e.preventDefault(); const name = saveAs.trim(); if (!name) return; put('phases', saved.find((s) => s.data.name === name)?.id ?? newId(), { name, phases: shown }); onChange({ ...value, name, source: random ? 'random' : 'custom' }); setSaveAs(null); }}>
-            <input id="phases-name" autoFocus aria-label="Name for this list" placeholder="Name this list" maxLength={30} value={saveAs} onChange={(e) => setSaveAs(e.target.value)} /><button className="main" disabled={!saveAs.trim()}>Save</button></form>)}
+        : <form className="save-as" onSubmit={(e) => { e.preventDefault(); const name = saveAs.trim(); const old = saved.find((s) => s.data.name === name); if (!name || reserved || (old && !confirm(`Replace the saved list "${name}"?`))) return; put('phases', old?.id ?? newId(), { name, phases: shown }); onChange({ ...value, name, source: random ? 'random' : 'custom' }); setSaveAs(null); }}>
+            <input id="phases-name" autoFocus aria-label="Name for this list" placeholder="Name this list" maxLength={30} value={saveAs} onChange={(e) => setSaveAs(e.target.value)} /><button className="main" disabled={!saveAs.trim() || reserved}>Save</button>{reserved && <span className="warn">That name is taken</span>}</form>)}
       {edit !== null && <PhaseEditor number={edit + 1} phase={value.phases[edit]} onClose={() => setEdit(null)} onSave={(p) => { change(edit, p); setEdit(null); }} />}
     </>
   );

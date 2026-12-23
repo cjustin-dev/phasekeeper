@@ -9,6 +9,6 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  // No database_id: the first `wrangler deploy` creates the database and writes the id here. Commit that change.
-  "d1_databases": [{ "binding": "DB", "database_name": "phasekeeper", "migrations_dir": "migrations" }]
+  // The database made in the Cloudflare dashboard. The id is not a secret.
+  "d1_databases": [{ "binding": "DB", "database_name": "phasekeeper", "database_id": "a41d0559-d6e5-4160-9a72-b07c79506c83", "migrations_dir": "migrations" }]
 }

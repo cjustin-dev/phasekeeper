@@ -4,21 +4,15 @@ A Phase 10 score tracker for a tablet in the middle of the table. Each player wo
 
 ## Put it online (once)
 
-You need a free Cloudflare account and Node 22 or newer. In this folder:
+All in the Cloudflare dashboard; nothing to install.
 
-```sh
-npm install
-npx wrangler login                  # opens Cloudflare in your browser
-npx wrangler deploy                 # builds, creates the database, puts the app online
-npm run migrate                     # creates the tables; answer yes
-npx wrangler secret put PASSCODE    # type your household passcode
-```
+1. **Database:** create a D1 database named `phasekeeper`. In its Console, run the statements in `migrations/0001_init.sql`. Put its Database ID in `wrangler.jsonc` as `database_id` and push.
+2. **App:** in Workers & Pages, import this GitHub repository. Project name `phasekeeper`, build command empty, deploy command `npx wrangler deploy`.
+3. **Passcode:** in the Worker's Settings, Variables and Secrets, add a Secret named `PASSCODE`.
 
-The deploy prints your address, like `https://phasekeeper.<your-name>.workers.dev`. It also writes the new `database_id` into `wrangler.jsonc`: commit that change, or a deploy from another computer will make a second, empty database.
+Choose a passcode of a few words rather than a 4-digit number. After 5 wrong tries an address has to wait 15 minutes. Changing the passcode signs out every device; nothing is lost.
 
-Choose a passcode of a few words rather than a 4-digit number. After 5 wrong tries an address has to wait 15 minutes. Changing the passcode (the same `secret put` command) signs out every device; nothing is lost.
-
-Later updates: `npx wrangler deploy`. Run `npm run migrate` as well when a new file has appeared in `migrations/`.
+Later updates: push to `main`. When a new file has appeared in `migrations/`, run it in the database's Console first.
 
 ## On each device
 

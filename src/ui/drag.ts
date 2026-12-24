@@ -7,7 +7,7 @@ type Drag = { id: number; x: number; y: number; by: number; from: number; moved:
 
 /**
  * A sideways swipe as the player on that side sees it (`turn` is how far their tile is rotated). Every element follows its
- * own finger, so several players can swipe at once. `by` starts at 0 without a jump; `total` includes the first few px.
+ * own finger, so several players can swipe at once. `by` starts at 0 where the swipe begins, so nothing jumps; `total` includes the first few px.
  * `live` moves from the very first px, also while it may still turn out to be a tap.
  */
 export function useSwipe(o: { turn: number; enabled?: boolean; live?: boolean; onDown?: () => void; onStart?: () => void; onMove: (by: number) => void; onEnd: (total: number, speed: number) => void; onCancel: () => void; onTap?: () => boolean }) {
@@ -23,6 +23,7 @@ export function useSwipe(o: { turn: number; enabled?: boolean; live?: boolean; o
     onPointerMove(e: PointerEvent) {
       const d = drag.current;
       if (!d || d.id !== e.pointerId) return;
+      if (!e.buttons) { drag.current = null; o.onCancel(); return; } // a mouse let go outside, which we were not told
       const a = (o.turn * Math.PI) / 180;
       d.by = (e.clientX - d.x) * Math.cos(a) + (e.clientY - d.y) * Math.sin(a);
       d.at = [...d.at.filter(([t]) => e.timeStamp - t < RECENT), [e.timeStamp, d.by]];

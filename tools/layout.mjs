@@ -26,7 +26,7 @@ await p.goto(url);
 await p.waitForSelector('dialog, .home');
 let n = 0;
 let bad = 0;
-const sizes = [[320, 568], [360, 640], [390, 844], [430, 932], [600, 960], [744, 1133], [820, 1180], [1024, 1366]].flatMap(([a, z]) => [[a, z], [z, a]]);
+const sizes = [[320, 568], [360, 640], [390, 844], [430, 932], [600, 960], [744, 1133], [820, 1180], [1024, 1366]].flatMap(([a, z]) => [[a, z], [z, a]]).filter((s) => !process.env.SIZES || process.env.SIZES.split(',').includes(s.join('x'))); // SIZES=390x844,1180x820 for only those
 for (const seats of [2, 3, 4, 5, 6]) for (const list of [0, 1, 2]) for (const mode of ['play', 'down', 'skip', 'actions', 'score']) {
   await p.evaluate(async (g) => {
     const db = await new Promise((ok) => { const r = indexedDB.open('phasekeeper', 1); r.onsuccess = () => ok(r.result); });

@@ -29,6 +29,7 @@ export function Fan({ turn, children }: { turn: number; children: ReactNode }) {
   useLayoutEffect(() => {
     const ro = new ResizeObserver(() => { end.current = Math.min(0, box.current!.clientWidth - strip.current!.offsetWidth); put(inside(x.current)); });
     ro.observe(box.current!);
+    ro.observe(strip.current!); // its cards grow with the height
     return () => ro.disconnect();
   }, []);
   const settle = () => { if (x.current !== inside(x.current)) put(inside(x.current), 400); };

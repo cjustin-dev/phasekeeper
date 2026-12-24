@@ -212,7 +212,14 @@ eq('the end gives a little', await gap() > 20 && await gap() < 45, true);
 await A.touch('touchEnd', []); await p.waitForTimeout(600); eq('and springs back', await gap(), 0);
 await p.setViewportSize({ width: 1366, height: 820 }); await p.waitForTimeout(300);
 eq('no gap on a wider screen', await gap(), 0);
+await p.setViewportSize({ width: 1180, height: 700 }); await p.waitForTimeout(300);
+eq('nor on a lower one', await gap(), 0);
 await p.setViewportSize({ width: 1180, height: 820 }); await p.waitForTimeout(300);
+// a mouse pressed on the edge of the cards and let go outside must not keep dragging them
+const f3 = await A.seat(3).locator('.fan').boundingBox(), rest = await stripX(3);
+await p.mouse.move(f3.x + 200, f3.y + 2); await p.mouse.down(); await p.mouse.move(f3.x + 200, f3.y - 20); await p.mouse.up();
+await p.mouse.move(f3.x + 200, f3.y + 20); await p.mouse.move(f3.x + 320, f3.y + 20); await p.waitForTimeout(500);
+eq('a released mouse moves nothing', Math.abs(await stripX(3) - rest) < 1, true);
 await A.shot('10-scoring');
 eq('phase stays visible while scoring', await A.phases(), [1, 1, 1, 1]);
 for (const n of [0, 1, 2, 3]) await A.card(0, n); // one card of each color

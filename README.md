@@ -30,7 +30,7 @@ It works with no connection after the first visit. Games are saved on the device
 | `npm test` | Rules, sync and server tests |
 | `npm run dev` | The app alone, no server |
 | `npm run preview` | App, server and a local database on port 8788. Put `PASSCODE=test cards` in `.dev.vars` first |
-| `node tools/e2e.mjs` | Plays a session on two simulated devices against the preview (needs Playwright) |
+| `node tools/e2e.mjs` | Plays a session on two simulated devices against the preview (needs Playwright). `BROWSER=webkit` for Safari's engine, or `firefox` |
 | `node tools/layout.mjs` | Measures the table at 16 screen sizes with 2 to 6 players |
 | `npm run difficulty` | Rebuilds the table of how hard each phase is, about 3 minutes |
 

@@ -5,6 +5,7 @@ import { cardPoints, entryPoints } from '../rules/rules';
 import type { Card, Game } from '../rules/types';
 import { useSwipe } from './drag';
 import { Fan } from './Fan';
+import { Burst, Flip, type Show } from './party';
 import { Art, Hero, PhaseStrip, SeatAvatar, cardColor, paint } from './look';
 
 const HAND: Card[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 'S', 'W'];
@@ -15,6 +16,7 @@ const FLICK = 0.25; // px per ms: a fast swipe counts from 20 px, a slow one fro
 type Props = {
   g: Game; st: E.Standing; i: number; turn: number; quarter: boolean; mid: boolean;
   small: boolean; tiny: boolean;
+  show: Show | null;
   slid: boolean; onSlide: (open: boolean) => void;
   open: boolean; onOpen: (open: boolean) => void;
   skipFrom: number | null; onSkipFrom: (i: number | null) => void;
@@ -51,6 +53,7 @@ export function Tile(p: Props) {
         )}
         <Face {...p} canSlide={play && active && p.skipFrom === null}>
           {!scoring && <Art id={seat.graphic} />}
+          {p.show && !p.show.up && mine.entry.phased && <Burst key={p.show.id} />}
           {scoring
             ? <Hand g={g} i={i} turn={p.turn} full={full} onBack={() => p.onOpen(false)} strip={<PhaseStrip phase={phase} number={number} right={nameAndTotal} />} />
             : <Front {...p} number={number} active={active} />}
@@ -96,7 +99,7 @@ function Face({ i, turn, slid, onSlide, canSlide, children }: Props & { canSlide
   );
 }
 
-function Front({ g, st, i, number, active, skipFrom, onSkipFrom, onOpen }: Props & { number: number; active: boolean }) {
+function Front({ g, st, i, number, active, show, skipFrom, onSkipFrom, onOpen }: Props & { number: number; active: boolean }) {
   const seat = g.seats[i];
   const mine = g.current[i];
   const play = g.mode === 'play';
@@ -139,7 +142,7 @@ function Front({ g, st, i, number, active, skipFrom, onSkipFrom, onOpen }: Props
           </div></div>
           <div className="pts"><span className="num">{st.totals[i]}</span>points</div>
         </div>
-        <Hero phase={g.phases[number - 1]} number={number} />
+        <Hero phase={g.phases[number - 1]} number={number}>{play && show?.up?.to === number && <Flip key={show.id} g={g} up={show.up} />}</Hero>
         {banner}
       </div>
       {cover}

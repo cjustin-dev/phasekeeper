@@ -1,5 +1,6 @@
 // Drives the built app like a family would, with touch, on two "devices".
 // First: npm run preview (with PASSCODE=test cards in .dev.vars and a fresh .wrangler folder).
+// The sound checks need a sound device; without one Firefox did not start its audio (a PulseAudio null sink will do).
 // Then:  PLAYWRIGHT=/path/to/playwright node tools/e2e.mjs [folder for screenshots]
 import { createRequire } from 'node:module';
 import net from 'node:net';
@@ -25,6 +26,8 @@ async function device(name, width, height) {
   p.setDefaultTimeout(8000);
   // WebKit also reports a request that was cut off here, even when the app catches it; one it does not catch is a rejection.
   await p.addInitScript(() => addEventListener('unhandledrejection', (e) => console.error('UNHANDLED ' + e.reason)));
+  // Counts the notes and puffs of noise that are really started.
+  await p.addInitScript(() => { window.heard = { notes: 0, flicks: 0 }; for (const [T, k] of [[OscillatorNode, 'notes'], [AudioBufferSourceNode, 'flicks']]) { const go = T.prototype.start; T.prototype.start = function (...a) { window.heard[k]++; return go.apply(this, a); }; } });
   p.on('console', (m) => { if (m.text().startsWith('UNHANDLED')) { failed++; console.log(`FAIL ${name} ${m.text()}`); } });
   p.on('pageerror', (e) => { if (which === 'webkit' && /\/api\/sync due to access control/.test(e.message)) return; failed++; console.log(`FAIL ${name} page error: ${e.message}`); });
   p.on('dialog', (d) => d.accept());
@@ -153,9 +156,14 @@ for (const [name, wait, want, far] of [['flick', 8, 1, 45], ['slow nudge', 120, 
 }
 
 // laying down keeps the round going
+const shows = (sel) => p.locator(sel).evaluateAll((x) => x.map((e) => e.closest('.cell').dataset.seat).sort());
 await A.act(1, 'Phase');
+eq('a burst on that tile only', await shows('.burst'), ['1']);
 eq('phase noted', await A.seat(1).locator('.ban.note').innerText(), '✓ Phase down');
 eq('nothing scored', [await A.round(), await A.phases()], [1, [1, 1, 1, 1]]);
+await p.waitForTimeout(3000); eq('the burst is cleared away', await shows('.burst'), []);
+await A.menu('Undo'); await p.waitForTimeout(100); eq('undo takes it back without a show', [await A.seat(1).locator('.ban.note').count(), await shows('.burst, .flip')], [0, []]);
+await A.act(1, 'Phase');
 
 // two players can have their actions open at the same time
 await A.swipe(0); await A.swipe(3);
@@ -238,10 +246,14 @@ await A.btn('Take back', A.seat(3)).tap();
 eq('take back removes one digit', await A.seat(3).locator('.sum').innerText(), '35');
 await A.btn('I phased', A.seat(3)).tap();
 await A.btn('Done', A.seat(3)).tap();
+eq('old phase turns into the new one, only for who made it', await p.locator('.flip').evaluateAll((x) => x.map((e) => [e.closest('.cell').dataset.seat, ...[...e.querySelectorAll('.hn .num')].map((q) => +q.textContent), e.querySelectorAll('i').length]).sort()), [['1', 1, 2, 1], ['2', 1, 2, 1], ['3', 1, 2, 1]]);
 eq('round applied', [await A.round(), await A.totals(), await A.phases()], [2, [20, 40, 0, 35], [1, 2, 2, 2]]);
 eq('skip is still there next round', await A.seat(1).locator('.cover.sk').count(), 1);
 await A.seat(1).locator('.cover.sk').tap();
 eq('skip cleared', await p.locator('.cover.sk').count(), 0);
+eq('that tap went through while the show was still on', await p.locator('.flip').count(), 3);
+await p.waitForTimeout(3000); eq('the show is over', await p.locator('.flip').count(), 0);
+eq('no sound unless turned on', await p.evaluate(() => window.heard), { notes: 0, flicks: 0 });
 eq('leader glows', await p.locator('.cell.lead').evaluateAll((x) => x.map((e) => e.dataset.seat)), ['2']);
 eq('only the round card moves all the time', await p.evaluate(() => document.getAnimations().filter((a) => a.effect.getTiming().iterations === Infinity).map((a) => a.animationName)), ['turn']);
 
@@ -291,9 +303,19 @@ await p.waitForTimeout(1500);
 await B.p.evaluate(() => dispatchEvent(new Event('online')));
 await B.p.waitForFunction(() => document.querySelector('.games b')?.textContent === 'Round 3, still going'); passed++;
 
+// sounds: turned on in the menu, a chime for a phase, a flick per card
+const heard = () => p.evaluate(() => { const h = window.heard; window.heard = { notes: 0, flicks: 0 }; return h; });
+await p.locator('#hub').tap(); await heard(); await A.btn('Sounds', p.locator('#menu')).tap(); await p.waitForFunction(() => window.heard.notes, null, { timeout: 4000 }).catch(() => {});
+eq('sounds on, with a sample', [await A.btn('Sounds', p.locator('#menu')).getAttribute('aria-pressed'), await heard()], ['true', { notes: 3, flicks: 0 }]);
+await A.btn('Close menu').tap();
+await p.reload(); await p.waitForSelector('#hub'); // it is remembered
+
 // last phase: two finish together, lowest total wins
-await A.act(0, 'Phase'); await A.act(2, 'Go out'); await A.score(0, [1]); await A.score(1, ['W']); await A.score(3, ['W', 'W']);
-await p.waitForSelector('.podium');
+await A.act(0, 'Phase'); await p.waitForFunction(() => window.heard.notes, null, { timeout: 4000 }).catch(() => {}); eq('chime', await heard(), { notes: 3, flicks: 0 });
+await A.act(2, 'Go out'); await heard(); await A.score(0, [1]); await A.score(1, ['W']); await A.score(3, ['W', 'W']);
+await p.waitForSelector('.podium'); await p.waitForTimeout(300);
+eq('a flick per card, then the fanfare', await heard(), { notes: 9, flicks: 4 });
+eq('no phase turns on a win', await p.locator('.flip').count(), 0);
 eq('winner', await p.locator('dialog h2').first().innerText(), 'Gus wins!'.replace('Gus', await p.locator('.podium b').first().innerText()));
 eq('winner has the lowest total', await p.locator('.podium li').first().locator('.num').innerText(), '0');
 await p.waitForTimeout(900); await A.shot('15-winner');

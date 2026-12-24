@@ -20,6 +20,11 @@ export function resumeGame(id: string) {
   setLocal('live', id);
 }
 
+type Watcher = (before: Game, after: Game) => void;
+const watchers = new Set<Watcher>();
+/** Hears every change made by a tap here. Undo and changes from other devices do not count. */
+export const onAct = (f: Watcher) => { watchers.add(f); return () => { watchers.delete(f); }; };
+
 /** Applies a change to the live game. Card taps pass undoable=false: "Take back" covers those. */
 export function act(change: (g: Game) => Game, undoable = true) {
   const g = liveGame();
@@ -28,6 +33,7 @@ export function act(change: (g: Game) => Game, undoable = true) {
   if (next === g) return;
   if (undoable) setLocal('past', [...past(), g].slice(-MAX_UNDO));
   put('game', g.id, next);
+  watchers.forEach((f) => f(g, next));
 }
 
 export function undo() {

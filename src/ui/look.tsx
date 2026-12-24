@@ -62,7 +62,7 @@ export function bigLines(p: Phase): string[] {
 }
 
 /** The biggest thing on the tile: which phase, and what it takes. */
-export function Hero({ phase, number }: { phase: Phase; number: number }) {
+export function Hero({ phase, number, children }: { phase: Phase; number: number; children?: ReactNode }) {
   const lines = bigLines(phase);
   const long = Math.max(...lines.map((l) => l.length));
   return (
@@ -72,6 +72,7 @@ export function Hero({ phase, number }: { phase: Phase; number: number }) {
         <div className="hw" style={{ '--lines': lines.length, '--long': long } as CSSProperties}>{lines.map((l, i) => <span key={i}>{l}</span>)}</div>
       </div>
       <div className="hm" style={{ '--k': phaseSize(phase), '--gs': phase.length - 1 } as CSSProperties}><MiniCards phase={phase} /></div>
+      {children}
     </div>
   );
 }

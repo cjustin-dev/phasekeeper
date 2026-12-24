@@ -6,8 +6,10 @@ import { cardColor, paint } from './look';
 import { FinishSheet, FixSheet, PhasesSheet, RulesSheet } from './Panels';
 import { GameLog } from './GameLog';
 import { go } from './nav';
+import { useParty } from './party';
 import { seating } from './seating';
 import { Sheet, X } from './Sheet';
+import { soundOn, toggleSound } from './sound';
 import { Tile } from './Tile';
 
 const icon = (d: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true">{d}</svg>;
@@ -19,6 +21,7 @@ const ICONS = {
   end: icon(<path d="M6 3v18M6 4h12l-3 4 3 4H6" />),
   finish: icon(<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v5M8 20h8" />),
   fresh: icon(<path d="M12 5v14M5 12h14" />),
+  sound: icon(<path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6M19.5 6a8 8 0 0 1 0 12" />),
   home: icon(<path d="m3 11 9-8 9 8M6 9v11h12V9" />),
 };
 
@@ -43,6 +46,7 @@ type Panel = 'rounds' | 'phases' | 'rules' | 'finish' | null;
 export function Table() {
   useStore();
   useAwake();
+  const shows = useParty();
   const g = liveGame();
   const ref = useRef<HTMLElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -79,7 +83,7 @@ export function Table() {
 
   const side = (ids: number[], turn: number) => (
     <section className="side">{ids.map((i, k) => (
-      <Tile key={i} g={g} st={st} i={i} turn={turn} quarter={!wide} mid={k === (ids.length - 1) / 2} small={small} tiny={tw < 230}
+      <Tile key={i} g={g} st={st} i={i} turn={turn} quarter={!wide} mid={k === (ids.length - 1) / 2} small={small} tiny={tw < 230} show={shows[i] ?? null}
         slid={slid.includes(i)} onSlide={(o) => setSlid((x) => (o ? [...x.filter((k) => k !== i), i] : x.filter((k) => k !== i)))}
         open={open === i} onOpen={(o) => setOpen(o ? i : open === i ? null : open)}
         skipFrom={skipFrom} onSkipFrom={(k) => { setSkipFrom(k); setSlid([]); /* every whole square is a target */ }} onFix={() => setFix({ i, turn })} />
@@ -104,7 +108,10 @@ export function Table() {
             {item('New game', ICONS.fresh, () => go('new'))}
             {item('Home', ICONS.home, () => go(''))}
           </div>
-          <button className="x" onClick={() => setMenu(false)} aria-label="Close menu"><X /></button>
+          <div className="low">
+            <button className="x" onClick={() => setMenu(false)} aria-label="Close menu"><X /></button>
+            <button className="snd" aria-label="Sounds" aria-pressed={soundOn()} onClick={toggleSound}>{ICONS.sound}<span>Sounds</span>{soundOn() ? 'On' : 'Off'}</button>
+          </div>
         </div>
       )}
       {panel === 'rounds' && <Sheet title="This game" wide onClose={() => setPanel(null)}><GameLog g={g} onChange={act} /></Sheet>}

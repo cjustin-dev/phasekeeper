@@ -25,7 +25,7 @@ Status (2026-12-23): live on Cloudflare and in use by the owner.
 
 ## Next
 - Owner: works on their phone and tablet, players sync between them (owner's report, 2026-12-23). To confirm on the tablet: the smoother swiping and card scrolling, and the turning round card.
-- Owner to try on the phone: the two shows and the sounds (loudness, and whether music from another app keeps playing).
+- Owner (2026-12-23): the shows and sounds work on the phone, volume is right. Next is a real game night; build from what comes up there.
 - Not tried on a real device: swiping a hand of cards on the sideways tiles (phones held upright, 3 to 6 players) in iOS Safari, keeping the screen awake, installing.
 
 ## Decided while building
